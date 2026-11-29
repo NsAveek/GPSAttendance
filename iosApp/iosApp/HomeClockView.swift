@@ -13,15 +13,11 @@ struct HomeClockView: View {
                     AnalogClockFace(date: date)
                         .frame(width: 168, height: 168)
                 } else {
-                    HStack(alignment: .lastTextBaseline, spacing: 4) {
-                        Text(date.formatted(date: .omitted, time: .shortened))
-                            .font(.system(size: 48, weight: .regular, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(AppColors.onSurface)
-                        Text(String(format: ":%02d", Calendar.current.component(.second, from: date)))
-                            .font(.title3.monospacedDigit())
-                            .foregroundColor(AppColors.onSurfaceVariant)
-                    }
+                    // Hours, minutes and seconds in the user's 12/24-hour format (seconds before AM/PM)
+                    Text(date.formatted(.dateTime.hour().minute().second()))
+                        .font(.system(size: 44, weight: .regular, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(AppColors.onSurface)
                 }
                 Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                     .font(.subheadline)

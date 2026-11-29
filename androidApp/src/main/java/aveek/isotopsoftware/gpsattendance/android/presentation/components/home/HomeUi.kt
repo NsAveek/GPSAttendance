@@ -103,9 +103,11 @@ private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
 
-// The "ready to check in" card: a luminous green that reads well in light and dark themes
-private val ReadyGreenLight = Color(0xFF2EB85C)
-private val ReadyGreenDark = Color(0xFF17733A)
+// The "ready to check in" card. The fill is dark enough for white text (WCAG AA, 4.5:1);
+// the brighter green is used only for the glowing halo around it.
+private val ReadyGreenTop = Color(0xFF1E8A45)
+private val ReadyGreenBottom = Color(0xFF145C2E)
+private val ReadyGlow = Color(0xFF2EB85C)
 
 /** Connects the Home screen to its ViewModel and to Android's location and fingerprint APIs. */
 @Composable
@@ -310,7 +312,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                     for (ring in 1..3) {
                         val spread = ring * 5.dp.toPx()
                         drawRoundRect(
-                            color = ReadyGreenLight.copy(alpha = glowAlpha * (0.45f - ring * 0.12f)),
+                            color = ReadyGlow.copy(alpha = glowAlpha * (0.45f - ring * 0.12f)),
                             topLeft = Offset(-spread, -spread),
                             size = Size(size.width + spread * 2, size.height + spread * 2),
                             cornerRadius = CornerRadius(16.dp.toPx() + spread),
@@ -335,7 +337,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                     .fillMaxWidth()
                     .then(
                         if (ready) {
-                            Modifier.background(Brush.verticalGradient(listOf(ReadyGreenLight, ReadyGreenDark)), shape)
+                            Modifier.background(Brush.verticalGradient(listOf(ReadyGreenTop, ReadyGreenBottom)), shape)
                         } else {
                             Modifier
                         }
@@ -347,7 +349,9 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                     Text(
                         if (ready) "Identity confirmed" else "Today",
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (ready) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (ready) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        // Announced by TalkBack when it changes to "Identity confirmed"
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     Text(
                         text = if (state.checkedInToday) state.todayStatus else state.presenceMessage,
@@ -368,7 +372,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                         onClick = { onPrimaryAction(state.primaryAction) },
                         enabled = state.primaryActionEnabled,
                         colors = if (ready) {
-                            ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ReadyGreenDark)
+                            ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ReadyGreenBottom)
                         } else {
                             ButtonDefaults.buttonColors()
                         },
@@ -379,7 +383,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                         if (state.isCheckingIn) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
-                                color = if (ready) ReadyGreenDark else MaterialTheme.colorScheme.onPrimary,
+                                color = if (ready) ReadyGreenBottom else MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp),
                             )
                         } else {

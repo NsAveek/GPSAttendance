@@ -51,7 +51,7 @@ struct PrimaryButton: View {
         Button(action: action) {
             ZStack {
                 if isLoading {
-                    ProgressView().tint(onGreen ? AppColors.readyGreenDark : AppColors.onPrimary)
+                    ProgressView().tint(onGreen ? AppColors.readyGreenBottom : AppColors.onPrimary)
                 } else {
                     Text(title).font(.headline)
                 }
@@ -65,7 +65,7 @@ struct PrimaryButton: View {
 
     private var foreground: Color {
         if !isEnabled { return AppColors.onSurface.opacity(0.38) }
-        return onGreen ? AppColors.readyGreenDark : AppColors.onPrimary
+        return onGreen ? AppColors.readyGreenBottom : AppColors.onPrimary
     }
 
     private var background: Color {

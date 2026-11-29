@@ -11,6 +11,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRep
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.IDENTITY_CONFIRMATION_VALID_MILLIS
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.InMemorySessionStore
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
@@ -198,8 +199,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(GeoPoint(3.002, 101.0)) // about 222 m away
 
-        val proximity = assertIs<AppResult.Success<*>>(checkProximity()).value
-            as aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
+        val proximity = assertIs<AppResult.Success<*>>(checkProximity()).value as OfficeProximity
         assertEquals(false, proximity.isWithinRadius)
         assertEquals(0, records.records(user.id).first().size)
     }

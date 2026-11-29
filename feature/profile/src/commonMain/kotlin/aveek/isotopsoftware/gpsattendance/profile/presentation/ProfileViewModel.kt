@@ -72,7 +72,7 @@ internal fun reduceProfile(
     state: ProfileState,
     user: SignedInUser?,
     mode: ThemeMode,
-    clockStyle: ClockStyle = ClockStyle.DIGITAL,
+    clockStyle: ClockStyle,
 ): ProfileState =
     state.copy(
         userName = user?.displayName.orEmpty(),

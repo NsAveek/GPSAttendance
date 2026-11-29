@@ -7,6 +7,8 @@ struct HomeView: View {
     let onOpenHistory: () -> Void
     @StateObject private var model = HomeModel()
     @Environment(\.scenePhase) private var scenePhase
+    // Home stays alive under a pushed Profile/History, so track whether it is really on screen
+    @State private var isOnScreen = false
 
     var body: some View {
         ScrollView {
@@ -23,10 +25,16 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .messageBanner($model.message)
         // Check the location only while Home is on screen; coming back from Settings re-checks it
-        .onAppear { model.screenVisible() }
-        .onDisappear { model.screenHidden() }
+        .onAppear {
+            isOnScreen = true
+            model.screenVisible()
+        }
+        .onDisappear {
+            isOnScreen = false
+            model.screenHidden()
+        }
         .onChange(of: scenePhase) { phase in
-            if phase == .active {
+            if phase == .active, isOnScreen {
                 model.screenVisible()
             } else if phase == .background {
                 model.screenHidden()
@@ -109,7 +117,7 @@ private struct CheckInCard: View {
             icon
             Text(ready ? "Identity confirmed" : "Today")
                 .font(.caption.weight(.semibold))
-                .foregroundColor(ready ? .white.opacity(0.85) : AppColors.onSurfaceVariant)
+                .foregroundColor(ready ? .white : AppColors.onSurfaceVariant)
             Text(state.checkedInToday ? state.todayStatus : state.presenceMessage)
                 .font(.headline)
                 .foregroundColor(ready ? .white : AppColors.onSurface)
@@ -134,14 +142,19 @@ private struct CheckInCard: View {
         .background(
             RoundedRectangle(cornerRadius: 16).fill(
                 ready
-                    ? AnyShapeStyle(LinearGradient(colors: [AppColors.readyGreenLight, AppColors.readyGreenDark], startPoint: .top, endPoint: .bottom))
+                    ? AnyShapeStyle(LinearGradient(colors: [AppColors.readyGreenTop, AppColors.readyGreenBottom], startPoint: .top, endPoint: .bottom))
                     : AnyShapeStyle(AppColors.card)
             )
         )
-        .shadow(color: ready ? AppColors.readyGreenLight.opacity(glowing ? 0.85 : 0.35) : .clear, radius: glowing ? 22 : 8)
+        .shadow(color: ready ? AppColors.readyGlow.opacity(glowing ? 0.85 : 0.35) : .clear, radius: glowing ? 22 : 8)
         .animation(.easeInOut(duration: 0.3), value: ready)
         .onAppear { updateGlow() }
-        .onChange(of: ready) { _ in updateGlow() }
+        .onChange(of: ready) { isReady in
+            updateGlow()
+            if isReady {
+                UIAccessibility.post(notification: .announcement, argument: "Identity confirmed. Attend is ready.")
+            }
+        }
         .onChange(of: reduceMotion) { _ in updateGlow() }
     }
 

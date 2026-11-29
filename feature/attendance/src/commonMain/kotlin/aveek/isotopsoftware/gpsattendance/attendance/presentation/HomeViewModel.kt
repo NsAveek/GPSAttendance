@@ -154,6 +154,9 @@ class HomeViewModel(
     private var presenceJob: Job? = null
     private var identityExpiryJob: Job? = null
 
+    // Location is only checked while Home is on screen
+    private var isScreenVisible = false
+
     init {
         viewModelScope.launch {
             // The date is an input too, so "today" rolls over at midnight while the app stays open
@@ -189,9 +192,15 @@ class HomeViewModel(
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
-            HomeIntent.ScreenVisible -> startPresenceUpdates()
-            HomeIntent.ScreenHidden -> stopPresenceUpdates()
-            HomeIntent.RefreshPresence -> startPresenceUpdates()
+            HomeIntent.ScreenVisible -> {
+                isScreenVisible = true
+                startPresenceUpdates(showProgress = mutableState.value.presence == PresenceStatus.CHECKING)
+            }
+            HomeIntent.ScreenHidden -> {
+                isScreenVisible = false
+                stopPresenceUpdates()
+            }
+            HomeIntent.RefreshPresence -> startPresenceUpdates(showProgress = true)
             HomeIntent.VerifyIdentity -> effectChannel.trySend(HomeEffect.RequestIdentityVerification)
             HomeIntent.IdentityVerified -> onIdentityVerified()
             is HomeIntent.IdentityNotVerified -> onIdentityNotVerified(intent.reason)
@@ -199,12 +208,18 @@ class HomeViewModel(
         }
     }
 
-    /** Checks now, then keeps checking every 30 s while the employee is away or at the office. */
-    private fun startPresenceUpdates() {
+    /**
+     * Checks now, then keeps checking every 30 s while the employee is away or at the office.
+     * Only the first check shows progress; background re-checks don't disturb the card.
+     */
+    private fun startPresenceUpdates(showProgress: Boolean) {
         presenceJob?.cancel()
+        if (!isScreenVisible) return
         presenceJob = viewModelScope.launch {
+            var firstCheck = true
             while (!mutableState.value.checkedInToday) {
-                refreshPresence()
+                refreshPresence(showProgress = showProgress && firstCheck)
+                firstCheck = false
                 val presence = mutableState.value.presence
                 // A location problem needs the user to act first (permission, settings)
                 if (presence != PresenceStatus.AWAY && presence != PresenceStatus.AT_OFFICE) break
@@ -219,8 +234,8 @@ class HomeViewModel(
         mutableState.update { it.copy(isRefreshingPresence = false) }
     }
 
-    private suspend fun refreshPresence() {
-        mutableState.update { it.copy(isRefreshingPresence = true) }
+    private suspend fun refreshPresence(showProgress: Boolean) {
+        if (showProgress) mutableState.update { it.copy(isRefreshingPresence = true) }
         val result = try {
             checkOfficeProximity()
         } catch (e: CancellationException) {
@@ -285,8 +300,8 @@ class HomeViewModel(
                 identityExpiryJob?.cancel()
                 mutableState.update { reduceIdentityCleared(it) }
             } else {
-                // The location may have changed; show the latest on the card
-                startPresenceUpdates()
+                // The location may have changed; show the latest on the card (if Home is still shown)
+                startPresenceUpdates(showProgress = false)
             }
         }
     }
