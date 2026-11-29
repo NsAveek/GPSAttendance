@@ -1,6 +1,6 @@
 package aveek.isotopsoftware.gpsattendance.attendance.domain
 
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.GeoPoint
+import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos

@@ -160,7 +160,10 @@ internal fun checkInMessage(
         CheckInError.NotSignedIn -> "Sign in to record attendance."
         CheckInError.AlreadyCheckedInToday -> "You've already checked in today."
         CheckInError.LocationPermissionDenied -> "Allow location access to check in."
-        CheckInError.LocationUnavailable -> "Couldn't get your location. Please try again."
+        CheckInError.LocationUnavailable -> "Couldn't get your location. Move near a window or outside and try again."
+        CheckInError.PreciseLocationRequired -> "Turn on Precise location for this app to check in."
+        CheckInError.LocationServicesOff -> "Turn on Location in your device settings to check in."
+        CheckInError.MockLocationDetected -> "Turn off mock-location apps to check in."
         is CheckInError.OutsideOffice ->
             "You're ${error.distanceMeters.roundToInt()} m from the office. " +
                 "Move within ${error.radiusMeters.roundToInt()} m to check in."

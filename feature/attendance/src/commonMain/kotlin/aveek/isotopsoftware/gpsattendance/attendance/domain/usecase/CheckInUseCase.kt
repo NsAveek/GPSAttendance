@@ -3,9 +3,9 @@ package aveek.isotopsoftware.gpsattendance.attendance.domain.usecase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.GeoDistance
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceRecord
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.LocationError
+import aveek.isotopsoftware.gpsattendance.core.location.LocationError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.AttendanceRepository
-import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.LocationProvider
+import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.SessionStore
@@ -16,7 +16,7 @@ import kotlinx.datetime.TimeZone
 
 /**
  * Records attendance for the signed-in employee. It only counts when they are within the
- * office radius (100 m), and once per local day.
+ * office radius, from a genuine (not mocked) device location, and once per local day.
  */
 class CheckInUseCase(
     private val sessionStore: SessionStore,
@@ -45,6 +45,9 @@ class CheckInUseCase(
             is AppResult.Failure -> return AppResult.Failure(
                 when (result.error) {
                     LocationError.PermissionDenied -> CheckInError.LocationPermissionDenied
+                    LocationError.PreciseLocationRequired -> CheckInError.PreciseLocationRequired
+                    LocationError.ServicesDisabled -> CheckInError.LocationServicesOff
+                    LocationError.MockLocation -> CheckInError.MockLocationDetected
                     LocationError.Unavailable -> CheckInError.LocationUnavailable
                 }
             )

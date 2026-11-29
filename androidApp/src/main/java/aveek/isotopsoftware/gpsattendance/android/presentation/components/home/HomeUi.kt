@@ -1,5 +1,13 @@
 package aveek.isotopsoftware.gpsattendance.android.presentation.components.home
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,14 +37,17 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -51,7 +62,13 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeIntent
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+
+private val locationPermissions = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
 
 /** Connects the Home screen to its ViewModel. */
 @Composable
@@ -69,12 +86,50 @@ fun HomeRoute(
             }
         }
     }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Android needs an Activity to ask for location, so the permission is requested here,
+    // right when the employee taps Attend. Precision and the 100 m rule are checked in shared code.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
+            viewModel.onIntent(HomeIntent.CheckIn)
+        } else {
+            scope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = "Location access is needed to check in.",
+                    actionLabel = "Settings",
+                )
+                if (result == SnackbarResult.ActionPerformed) context.openAppSettings()
+            }
+        }
+    }
+
     HomeScreen(
         state = state,
-        onCheckIn = { viewModel.onIntent(HomeIntent.CheckIn) },
+        onCheckIn = {
+            if (context.hasLocationPermission()) {
+                viewModel.onIntent(HomeIntent.CheckIn)
+            } else {
+                permissionLauncher.launch(locationPermissions)
+            }
+        },
         onOpenProfile = onOpenProfile,
         onOpenHistory = onOpenHistory,
         snackbarHostState = snackbarHostState,
+    )
+}
+
+private fun Context.hasLocationPermission(): Boolean = locationPermissions.any {
+    checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+}
+
+private fun Context.openAppSettings() {
+    startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
 }
 

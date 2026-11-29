@@ -21,6 +21,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core:common"))
+            api(project(":core:location"))
             api(libs.lifecycle.viewmodel)
             api(libs.koin.core)
             api(libs.koin.core.viewmodel)

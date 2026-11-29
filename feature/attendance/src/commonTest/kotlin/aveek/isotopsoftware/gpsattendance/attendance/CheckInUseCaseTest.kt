@@ -2,10 +2,10 @@ package aveek.isotopsoftware.gpsattendance.attendance
 
 import aveek.isotopsoftware.gpsattendance.attendance.data.InMemoryAttendanceRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.GeoPoint
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.LocationError
+import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
+import aveek.isotopsoftware.gpsattendance.core.location.LocationError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
-import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.LocationProvider
+import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
@@ -90,6 +90,26 @@ class CheckInUseCaseTest {
 
         assertIs<AppResult.Success<*>>(checkIn())
         assertEquals(2, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun mockLocationIsRejected() = runTest {
+        session.signIn(user)
+        location = AppResult.Failure(LocationError.MockLocation)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.MockLocationDetected, failure.error)
+        assertEquals(0, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun secondCheckInTheSameDayNeverAsksForLocation() = runTest {
+        session.signIn(user)
+        checkIn()
+        location = AppResult.Failure(LocationError.ServicesDisabled) // would fail if it were asked
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.AlreadyCheckedInToday, failure.error)
     }
 
     @Test

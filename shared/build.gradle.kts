@@ -37,6 +37,7 @@ kotlin {
             api(project(":feature:attendance"))
             api(project(":feature:profile"))
             implementation(project(":core:network"))
+            implementation(project(":core:location"))
             api(libs.koin.core)
         }
         androidMain.dependencies {

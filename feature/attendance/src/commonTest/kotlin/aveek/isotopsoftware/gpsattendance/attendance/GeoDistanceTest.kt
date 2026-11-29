@@ -1,7 +1,7 @@
 package aveek.isotopsoftware.gpsattendance.attendance
 
 import aveek.isotopsoftware.gpsattendance.attendance.domain.GeoDistance
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.GeoPoint
+import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
