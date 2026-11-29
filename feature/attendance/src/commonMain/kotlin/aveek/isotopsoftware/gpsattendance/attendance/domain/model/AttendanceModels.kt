@@ -1,6 +1,6 @@
 package aveek.isotopsoftware.gpsattendance.attendance.domain.model
 
-data class GeoPoint(val latitude: Double, val longitude: Double)
+import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 
 /** An office and the radius around it inside which a check-in counts. */
 data class Office(

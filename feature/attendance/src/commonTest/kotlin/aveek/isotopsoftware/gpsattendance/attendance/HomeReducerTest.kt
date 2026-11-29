@@ -2,7 +2,9 @@ package aveek.isotopsoftware.gpsattendance.attendance
 
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceRecord
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInMessage
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reduceHome
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
@@ -58,6 +60,18 @@ class HomeReducerTest {
     fun outsideOfficeMessageGivesTheDistance() {
         val message = checkInMessage(AppResult.Failure(CheckInError.OutsideOffice(220.4, 100.0)), utc)
         assertEquals("You're 220 m from the office. Move within 100 m to check in.", message)
+    }
+
+    @Test
+    fun locationServicesOffAsksToOpenLocationSettings() {
+        val effect = checkInEffect(AppResult.Failure(CheckInError.LocationServicesOff), utc)
+        assertEquals(HomeEffect.PromptEnableLocationServices, effect)
+    }
+
+    @Test
+    fun otherFailuresShowAMessage() {
+        val effect = checkInEffect(AppResult.Failure(CheckInError.AlreadyCheckedInToday), utc)
+        assertEquals(HomeEffect.ShowMessage("You've already checked in today."), effect)
     }
 
     @Test

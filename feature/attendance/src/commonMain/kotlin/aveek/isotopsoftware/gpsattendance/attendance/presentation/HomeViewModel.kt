@@ -55,6 +55,9 @@ sealed interface HomeIntent {
 
 sealed interface HomeEffect {
     data class ShowMessage(val message: String) : HomeEffect
+
+    /** Location services are off: ask the user to open the device's location settings. */
+    data object PromptEnableLocationServices : HomeEffect
 }
 
 /** Home screen (MVI): account summary, the Attend button and recent check-ins. */
@@ -110,17 +113,17 @@ class HomeViewModel(
         if (!mutableState.value.canCheckIn) return
         mutableState.update { it.copy(isCheckingIn = true) }
         viewModelScope.launch {
-            val message = try {
-                checkInMessage(checkInUseCase(), timeZone)
+            val effect = try {
+                checkInEffect(checkInUseCase(), timeZone)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Unexpected failure (for example from a real location or backend call)
-                "Couldn't record attendance. Please try again."
+                HomeEffect.ShowMessage("Couldn't record attendance. Please try again.")
             } finally {
                 mutableState.update { it.copy(isCheckingIn = false) }
             }
-            effectChannel.send(HomeEffect.ShowMessage(message))
+            effectChannel.send(effect)
         }
     }
 }
@@ -150,6 +153,17 @@ internal fun reduceHome(
     )
 }
 
+/** What the screen should do after a check-in attempt. */
+internal fun checkInEffect(
+    result: AppResult<AttendanceRecord, CheckInError>,
+    timeZone: TimeZone,
+): HomeEffect =
+    if (result is AppResult.Failure && result.error == CheckInError.LocationServicesOff) {
+        HomeEffect.PromptEnableLocationServices
+    } else {
+        HomeEffect.ShowMessage(checkInMessage(result, timeZone))
+    }
+
 internal fun checkInMessage(
     result: AppResult<AttendanceRecord, CheckInError>,
     timeZone: TimeZone,
@@ -160,7 +174,13 @@ internal fun checkInMessage(
         CheckInError.NotSignedIn -> "Sign in to record attendance."
         CheckInError.AlreadyCheckedInToday -> "You've already checked in today."
         CheckInError.LocationPermissionDenied -> "Allow location access to check in."
-        CheckInError.LocationUnavailable -> "Couldn't get your location. Please try again."
+        CheckInError.LocationUnavailable -> "Couldn't get your location. Move near a window or outside and try again."
+        CheckInError.PreciseLocationRequired -> "Turn on Precise location for this app to check in."
+        CheckInError.LocationServicesOff -> "Turn on Location in your device settings to check in."
+        CheckInError.MockLocationDetected -> "Turn off mock-location apps to check in."
+        is CheckInError.LocationTooImprecise ->
+            "Your location is only accurate to ${error.accuracyMeters.roundToInt()} m. " +
+                "Move near a window or outside and try again."
         is CheckInError.OutsideOffice ->
             "You're ${error.distanceMeters.roundToInt()} m from the office. " +
                 "Move within ${error.radiusMeters.roundToInt()} m to check in."

@@ -4,6 +4,10 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCa
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
+import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
+import aveek.isotopsoftware.gpsattendance.core.location.LocationError
+import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
+import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.SessionStore
 import aveek.isotopsoftware.gpsattendance.core.storage.InMemoryKeyValueStore
 import aveek.isotopsoftware.gpsattendance.core.storage.KeyValueStore
@@ -16,7 +20,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertSame
 
-/** Starts the shared graph (with in-memory storage) and checks every shared binding resolves. */
+/** Starts the shared graph (with test platform bindings) and checks every shared binding resolves. */
 class KoinGraphTest {
 
     @AfterTest
@@ -27,7 +31,17 @@ class KoinGraphTest {
     @Test
     fun sharedGraphResolves() {
         val koin = startKoin {
-            modules(appModule() + module { single<KeyValueStore> { InMemoryKeyValueStore() } })
+            modules(
+                appModule() + module {
+                    single<KeyValueStore> { InMemoryKeyValueStore() }
+                    single<LocationProvider> {
+                        object : LocationProvider {
+                            override suspend fun currentLocation(): AppResult<LocationFix, LocationError> =
+                                AppResult.Failure(LocationError.Unavailable)
+                        }
+                    }
+                },
+            )
         }.koin
 
         koin.get<CheckInUseCase>()

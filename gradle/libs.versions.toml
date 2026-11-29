@@ -11,6 +11,7 @@ ktor = "3.2.3"
 koin = "4.1.0"
 kotlinxDatetime = "0.7.1"
 desugarJdkLibs = "2.1.5"
+playServicesLocation = "21.3.0"
 lifecycle = "2.9.1"
 compose-bom = "2025.06.00"
 androidx-activityCompose = "1.10.1"
@@ -46,6 +47,9 @@ koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", versi
 
 # Android: lets kotlinx-datetime (java.time) run below API 26
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+
+# Android device location
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 
 # Testing
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
