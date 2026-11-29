@@ -6,7 +6,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.math.roundToInt
 
-/** A check-in ready to display, formatted the same way on Android and iOS. */
+/** A day's check-in (and check-out), formatted the same way on Android and iOS. */
 data class AttendanceRecordUi(
     val id: String,
     val dateLabel: String,
@@ -21,9 +21,11 @@ internal object AttendanceFormatter {
     fun toUi(record: AttendanceRecord, timeZone: TimeZone): AttendanceRecordUi = AttendanceRecordUi(
         id = record.id,
         dateLabel = dateLabel(record.checkedInAtMillis, timeZone),
-        timeLabel = timeLabel(record.checkedInAtMillis, timeZone),
-        officeName = record.officeName,
-        distanceLabel = "${record.distanceMeters.roundToInt()} m from office",
+        timeLabel = record.checkOut?.let {
+            "In ${timeLabel(record.checkedInAtMillis, timeZone)} · Out ${timeLabel(it.atMillis, timeZone)}"
+        } ?: "In ${timeLabel(record.checkedInAtMillis, timeZone)}",
+        officeName = record.office.name,
+        distanceLabel = "${record.checkIn.distanceMeters.roundToInt()} m from office",
     )
 
     /** e.g. "Sun, 29 Nov 2026" */

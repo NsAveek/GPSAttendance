@@ -1,6 +1,6 @@
 package aveek.isotopsoftware.gpsattendance.attendance
 
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeAction
@@ -13,6 +13,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.LocationIssue
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.PresenceStatus
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reducePresence
 import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
+import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -24,10 +25,11 @@ import kotlin.test.assertTrue
 class HomeCardTest {
 
     private val office = Office("hq", "Head Office", GeoPoint(3.0, 101.0), radiusMeters = 100.0)
+    private val fix = LocationFix(office.location, accuracyMeters = 10.0, isSimulated = false)
 
     @Test
     fun arrivingAtTheOfficeAsksForIdentityFirst() {
-        val state = reducePresence(HomeState(), AppResult.Success(OfficeProximity(office, 40.0)))
+        val state = reducePresence(HomeState(), AppResult.Success(OfficeProximity(office, 40.0, fix)))
 
         assertEquals(PresenceStatus.AT_OFFICE, state.presence)
         assertEquals("You're at Head Office", state.presenceMessage)
@@ -37,7 +39,7 @@ class HomeCardTest {
 
     @Test
     fun verifiedAtTheOfficeLightsUpAndEnablesAttend() {
-        val state = reducePresence(HomeState(), AppResult.Success(OfficeProximity(office, 40.0)))
+        val state = reducePresence(HomeState(), AppResult.Success(OfficeProximity(office, 40.0, fix)))
             .copy(identityVerified = true)
 
         assertTrue(state.isReadyToCheckIn)
@@ -50,7 +52,7 @@ class HomeCardTest {
     fun awayShowsTheDistanceAndClearsTheIdentityCheck() {
         val verifiedAtOffice = HomeState(presence = PresenceStatus.AT_OFFICE, identityVerified = true)
 
-        val state = reducePresence(verifiedAtOffice, AppResult.Success(OfficeProximity(office, 240.4)))
+        val state = reducePresence(verifiedAtOffice, AppResult.Success(OfficeProximity(office, 240.4, fix)))
 
         assertEquals(PresenceStatus.AWAY, state.presence)
         assertEquals("You're 240 m from Head Office", state.presenceMessage)
@@ -60,30 +62,42 @@ class HomeCardTest {
 
     @Test
     fun locationProblemsOfferTheRightFix() {
-        fun actionFor(error: CheckInError) = reducePresence(HomeState(), AppResult.Failure(error)).primaryAction
+        fun actionFor(error: AttendanceError) = reducePresence(HomeState(), AppResult.Failure(error)).primaryAction
 
-        assertEquals(HomeAction.ALLOW_LOCATION, actionFor(CheckInError.LocationPermissionDenied))
-        assertEquals(HomeAction.ALLOW_LOCATION, actionFor(CheckInError.PreciseLocationRequired))
-        assertEquals(HomeAction.TURN_ON_LOCATION, actionFor(CheckInError.LocationServicesOff))
-        assertEquals(HomeAction.CHECK_AGAIN, actionFor(CheckInError.MockLocationDetected))
+        assertEquals(HomeAction.ALLOW_LOCATION, actionFor(AttendanceError.LocationPermissionDenied))
+        assertEquals(HomeAction.ALLOW_LOCATION, actionFor(AttendanceError.PreciseLocationRequired))
+        assertEquals(HomeAction.TURN_ON_LOCATION, actionFor(AttendanceError.LocationServicesOff))
+        assertEquals(HomeAction.CHECK_AGAIN, actionFor(AttendanceError.MockLocationDetected))
     }
 
     @Test
     fun preciseLocationIssueSaysSoOnTheButton() {
-        val state = reducePresence(HomeState(), AppResult.Failure(CheckInError.PreciseLocationRequired))
+        val state = reducePresence(HomeState(), AppResult.Failure(AttendanceError.PreciseLocationRequired))
         assertEquals(LocationIssue.PRECISE_LOCATION, state.locationIssue)
         assertEquals("Allow precise location", state.primaryActionLabel)
     }
 
     @Test
-    fun noButtonWhileCheckingOrAfterCheckingIn() {
+    fun noButtonWhileCheckingAndCheckoutAfterCheckingIn() {
         assertEquals(HomeAction.NO_ACTION, HomeState().primaryAction)
         assertFalse(HomeState().primaryActionEnabled)
 
         val checkedIn = HomeState(checkedInToday = true, presence = PresenceStatus.AT_OFFICE, identityVerified = true)
-        assertEquals(HomeAction.NO_ACTION, checkedIn.primaryAction)
-        assertEquals("Checked in", checkedIn.primaryActionLabel)
+        assertEquals(HomeAction.CHECK_OUT, checkedIn.primaryAction)
+        assertTrue(checkedIn.primaryActionEnabled)
         assertFalse(checkedIn.isReadyToCheckIn)
+        assertFalse(checkedIn.copy(isCheckingOut = true).primaryActionEnabled)
+    }
+
+    @Test
+    fun noOfficeFromTheLocationCheckAsksToChooseOne() {
+        val state = reducePresence(
+            HomeState(presence = PresenceStatus.AT_OFFICE, identityVerified = true),
+            AppResult.Failure(AttendanceError.NoOfficeSelected),
+        )
+        assertEquals(PresenceStatus.NO_OFFICE, state.presence)
+        assertFalse(state.identityVerified)
+        assertEquals(HomeAction.CHOOSE_OFFICE, state.primaryAction)
     }
 
     @Test
@@ -103,7 +117,7 @@ class HomeCardTest {
 
     @Test
     fun expiredConfirmationAsksForIdentityAgain() {
-        val effect = checkInEffect(AppResult.Failure(CheckInError.IdentityNotConfirmed), TimeZone.UTC)
+        val effect = checkInEffect(AppResult.Failure(AttendanceError.IdentityNotConfirmed), TimeZone.UTC)
         assertEquals(HomeEffect.RequestIdentityVerification, effect)
     }
 }

@@ -83,7 +83,11 @@ final class HomeModel: ObservableObject {
     func screenVisible() { viewModel.onIntent(intent: HomeIntentScreenVisible.shared) }
     func screenHidden() { viewModel.onIntent(intent: HomeIntentScreenHidden.shared) }
 
-    /// Carries out the card's button, as decided by the shared state.
+    /// After the employee confirms "Check out now?".
+    func checkOut() { viewModel.onIntent(intent: HomeIntentCheckOut.shared) }
+
+    /// Carries out the card's button, as decided by the shared state. Check-out (confirmation)
+    /// and Choose office (navigation) are handled by the screen.
     func perform(_ action: HomeAction) {
         if action == HomeAction.attend {
             viewModel.onIntent(intent: HomeIntentCheckIn.shared)
@@ -170,6 +174,37 @@ final class ProfileModel: ObservableObject {
 
     deinit {
         subscription?.cancel()
+        viewModel.dispose()
+    }
+}
+
+final class OfficePickerModel: ObservableObject {
+    @Published private(set) var state: OfficePickerState
+    @Published var message: String?
+    /// Set once the choice is saved, so the screen can go back.
+    @Published private(set) var saved = false
+    private let viewModel: OfficePickerViewModel
+    private var subscriptions: [FlowSubscription] = []
+
+    init() {
+        let viewModel = ViewModels.shared.officePicker()
+        self.viewModel = viewModel
+        state = viewModel.currentState
+        subscriptions.append(viewModel.observeState { [weak self] state in self?.state = state })
+        subscriptions.append(viewModel.observeEffects { [weak self] effect in
+            if effect is OfficePickerEffectOfficeSaved {
+                self?.saved = true
+            } else if let effect = effect as? OfficePickerEffectShowMessage {
+                self?.message = effect.message
+            }
+        })
+    }
+
+    func select(_ officeId: String) { viewModel.onIntent(intent: OfficePickerIntentSelect(officeId: officeId)) }
+    func retry() { viewModel.onIntent(intent: OfficePickerIntentRetry.shared) }
+
+    deinit {
+        subscriptions.forEach { $0.cancel() }
         viewModel.dispose()
     }
 }

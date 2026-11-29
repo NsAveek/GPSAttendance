@@ -16,6 +16,7 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.components.histor
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.home.HomeRoute
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.LoginRoute
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.RegistrationScreen
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.office.OfficePickerRoute
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.profile.ProfileRoute
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
 import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
@@ -73,10 +74,21 @@ private fun SignedInNavHost(clockStyle: ClockStyle) {
                 clockStyle = clockStyle,
                 onOpenProfile = dropUnlessResumed { navController.navigate(AppDestination.Profile) },
                 onOpenHistory = dropUnlessResumed { navController.navigate(AppDestination.History) },
+                onChooseOffice = dropUnlessResumed { navController.navigate(AppDestination.OfficePicker) },
             )
         }
         composable<AppDestination.Profile> {
-            ProfileRoute(onBack = dropUnlessResumed { navController.navigateUp() })
+            ProfileRoute(
+                onBack = dropUnlessResumed { navController.navigateUp() },
+                onOpenOfficePicker = dropUnlessResumed { navController.navigate(AppDestination.OfficePicker) },
+            )
+        }
+        composable<AppDestination.OfficePicker> {
+            // Saving goes straight back: to Home or to Profile, wherever it was opened from
+            OfficePickerRoute(
+                onBack = dropUnlessResumed { navController.navigateUp() },
+                onSaved = { navController.navigateUp() },
+            )
         }
         composable<AppDestination.History> {
             AttendanceHistoryRoute(onBack = dropUnlessResumed { navController.navigateUp() })

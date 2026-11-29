@@ -5,7 +5,9 @@ struct HomeView: View {
     let clockStyle: ClockStyle
     let onOpenProfile: () -> Void
     let onOpenHistory: () -> Void
+    let onChooseOffice: () -> Void
     @StateObject private var model = HomeModel()
+    @State private var confirmCheckOut = false
     @Environment(\.scenePhase) private var scenePhase
     // Home stays alive under a pushed Profile/History, so track whether it is really on screen
     @State private var isOnScreen = false
@@ -15,7 +17,7 @@ struct HomeView: View {
             VStack(spacing: 16) {
                 accountCard
                 HomeClockView(style: clockStyle)
-                CheckInCard(state: model.state, onAction: model.perform)
+                CheckInCard(state: model.state, onAction: perform)
                 recentAttendance
             }
             .padding(16)
@@ -45,7 +47,24 @@ struct HomeView: View {
             Button("Not now", role: .cancel) {}
         } message: {
             // iOS doesn't let apps open the Location Services page itself, only Settings
-            Text("Check-in needs your device's location. Open Settings, then go to Privacy & Security › Location Services to turn it on.")
+            Text("Attendance needs your device's location. Open Settings, then go to Privacy & Security › Location Services to turn it on.")
+        }
+        // Check-out can't be undone, so a stray tap mustn't end the day
+        .confirmationDialog("Check out now?", isPresented: $confirmCheckOut, titleVisibility: .visible) {
+            Button("Check out", action: model.checkOut)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your location is recorded with the check-out. You can check in again tomorrow.")
+        }
+    }
+
+    private func perform(_ action: HomeAction) {
+        if action == HomeAction.checkOut {
+            confirmCheckOut = true
+        } else if action == HomeAction.chooseOffice {
+            onChooseOffice()
+        } else {
+            model.perform(action)
         }
     }
 
@@ -130,7 +149,7 @@ private struct CheckInCard: View {
             }
             PrimaryButton(
                 title: state.primaryActionLabel,
-                isLoading: state.isCheckingIn,
+                isLoading: state.isBusy,
                 isEnabled: state.primaryActionEnabled,
                 onGreen: ready
             ) {
@@ -172,6 +191,8 @@ private struct CheckInCard: View {
     private var icon: some View {
         if state.checkedInToday || ready {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 36)).foregroundColor(ready ? .white : AppColors.primary)
+        } else if state.presence == PresenceStatus.noOffice {
+            Image(systemName: "mappin.and.ellipse").font(.system(size: 36)).foregroundColor(AppColors.primary)
         } else if state.presence == PresenceStatus.checking || state.isRefreshingPresence {
             ProgressView().controlSize(.large)
         } else if state.presence == PresenceStatus.atOffice {

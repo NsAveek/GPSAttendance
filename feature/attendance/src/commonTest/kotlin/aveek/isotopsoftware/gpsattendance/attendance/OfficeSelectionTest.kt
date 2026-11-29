@@ -1,0 +1,61 @@
+package aveek.isotopsoftware.gpsattendance.attendance
+
+import aveek.isotopsoftware.gpsattendance.attendance.data.KeyValueOfficeRepository
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.fixed4
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.toUi
+import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
+import aveek.isotopsoftware.gpsattendance.core.storage.InMemoryKeyValueStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OfficeSelectionTest {
+
+    private val hq = Office("hq", "Head Office", GeoPoint(3.1299, 101.6271), radiusMeters = 100.0)
+    private val branch = Office("br", "Branch", GeoPoint(2.9213, 101.6559), radiusMeters = 150.0)
+
+    @Test
+    fun nothingIsChosenAtFirst() = runTest {
+        val repository = KeyValueOfficeRepository(InMemoryKeyValueStore(), listOf(hq, branch))
+        assertNull(repository.selectedOffice("7").first())
+    }
+
+    @Test
+    fun theChoiceIsSavedWithItsLocationAndSurvivesARestart() = runTest {
+        val store = InMemoryKeyValueStore()
+        KeyValueOfficeRepository(store, listOf(hq, branch)).selectOffice("7", branch)
+
+        // A new repository on the same store, as after an app restart
+        val restarted = KeyValueOfficeRepository(store, listOf(hq, branch))
+
+        assertEquals(branch, restarted.selectedOffice("7").first())
+        assertNull(restarted.selectedOffice("8").first()) // each employee chooses their own
+    }
+
+    @Test
+    fun observersSeeANewChoice() = runTest {
+        val repository = KeyValueOfficeRepository(InMemoryKeyValueStore(), listOf(hq, branch))
+        repository.selectOffice("7", hq)
+        repository.selectOffice("7", branch)
+        assertEquals(branch, repository.selectedOffice("7").first())
+    }
+
+    @Test
+    fun unreadableSavedOfficeMeansChooseAgain() = runTest {
+        val store = InMemoryKeyValueStore().apply { putString("selected_office.7", "not json") }
+        assertNull(KeyValueOfficeRepository(store, listOf(hq)).selectedOffice("7").first())
+    }
+
+    @Test
+    fun pickerRowShowsCoordinatesAndRadius() {
+        val row = hq.toUi(selectedId = "hq")
+        assertTrue(row.isSelected)
+        assertEquals("3.1299, 101.6271 · within 100 m", row.detail)
+        assertEquals("-0.5000", (-0.5).fixed4())
+        assertEquals("101.0001", 101.00006.fixed4())
+    }
+}

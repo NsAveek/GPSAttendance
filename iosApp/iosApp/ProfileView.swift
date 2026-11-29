@@ -1,9 +1,12 @@
 import SwiftUI
 import shared
 
-/// Account details plus Settings (appearance) and sign-out.
+/// Account details plus Settings (office, appearance, Home clock) and sign-out.
 struct ProfileView: View {
+    let onOpenOfficePicker: () -> Void
     @StateObject private var model = ProfileModel()
+    // Only for the Office row's current choice; the office belongs to the attendance feature
+    @StateObject private var office = OfficePickerModel()
     @State private var confirmSignOut = false
 
     var body: some View {
@@ -17,6 +20,20 @@ struct ProfileView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
+            }
+
+            Section {
+                Button(action: onOpenOfficePicker) {
+                    HStack {
+                        Label("Office", systemImage: "mappin.and.ellipse").foregroundColor(AppColors.onSurface)
+                        Spacer()
+                        Text(office.state.selectedOfficeLabel).foregroundColor(AppColors.onSurfaceVariant)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundColor(AppColors.onSurfaceVariant)
+                    }
+                }
+                .accessibilityHint("Choose the office you check in at")
+            } header: {
+                Text("Settings · Office")
             }
 
             Section {

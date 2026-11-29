@@ -115,11 +115,13 @@ fun HomeRoute(
     clockStyle: ClockStyle,
     onOpenProfile: () -> Unit,
     onOpenHistory: () -> Unit,
+    onChooseOffice: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var askToEnableLocation by rememberSaveable { mutableStateOf(false) }
+    var confirmCheckOut by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -184,12 +186,30 @@ fun HomeRoute(
         )
     }
 
+    if (confirmCheckOut) {
+        // Check-out can't be undone, so a stray tap mustn't end the day
+        AlertDialog(
+            onDismissRequest = { confirmCheckOut = false },
+            title = { Text("Check out now?") },
+            text = { Text("Your location is recorded with the check-out. You can check in again tomorrow.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCheckOut = false
+                    viewModel.onIntent(HomeIntent.CheckOut)
+                }) { Text("Check out") }
+            },
+            dismissButton = { TextButton(onClick = { confirmCheckOut = false }) { Text("Cancel") } },
+        )
+    }
+
     HomeScreen(
         state = state,
         clockStyle = clockStyle,
         onPrimaryAction = { action ->
             when (action) {
                 HomeAction.ATTEND -> viewModel.onIntent(HomeIntent.CheckIn)
+                HomeAction.CHECK_OUT -> confirmCheckOut = true
+                HomeAction.CHOOSE_OFFICE -> onChooseOffice()
                 HomeAction.VERIFY_IDENTITY -> viewModel.onIntent(HomeIntent.VerifyIdentity)
                 HomeAction.CHECK_AGAIN -> viewModel.onIntent(HomeIntent.RefreshPresence)
                 HomeAction.ALLOW_LOCATION -> permissionLauncher.launch(locationPermissions)
@@ -208,7 +228,7 @@ private fun TurnOnLocationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Turn on location?") },
-        text = { Text("Check-in needs your device's location. Open Location settings to turn it on?") },
+        text = { Text("Attendance needs your device's location. Open Location settings to turn it on?") },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Yes") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
     )
@@ -380,7 +400,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                             .fillMaxWidth()
                             .height(56.dp),
                     ) {
-                        if (state.isCheckingIn) {
+                        if (state.isBusy) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
                                 color = if (ready) ReadyGreenBottom else MaterialTheme.colorScheme.onPrimary,
@@ -402,6 +422,8 @@ private fun CardIcon(state: HomeState, ready: Boolean) {
     val modifier = Modifier.size(40.dp)
     when {
         state.checkedInToday || ready -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = tint, modifier = modifier)
+        state.presence == PresenceStatus.NO_OFFICE ->
+            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = tint, modifier = modifier)
         state.presence == PresenceStatus.CHECKING || state.isRefreshingPresence ->
             CircularProgressIndicator(strokeWidth = 3.dp, modifier = modifier)
         state.presence == PresenceStatus.AT_OFFICE -> Icon(Icons.Filled.Lock, contentDescription = null, tint = tint, modifier = modifier)
@@ -455,7 +477,7 @@ private fun HomeScreenReadyPreview() {
                 presenceMessage = "You're at Head Office",
                 identityVerified = true,
                 recentRecords = listOf(
-                    AttendanceRecordUi("1", "Fri, 27 Nov 2026", "08:57", "Head Office", "18 m from office"),
+                    AttendanceRecordUi("1", "Fri, 27 Nov 2026", "In 08:57 · Out 18:04", "Head Office", "18 m from office"),
                 ),
             ),
             clockStyle = ClockStyle.DIGITAL,

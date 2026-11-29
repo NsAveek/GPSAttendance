@@ -90,7 +90,7 @@ private fun AttendanceHistoryScreenPreview() {
     GPSAttendanceTheme(darkTheme = false) {
         AttendanceHistoryScreen(
             state = AttendanceHistoryState(
-                records = listOf(AttendanceRecordUi("1", "Fri, 27 Nov 2026", "08:57", "Head Office", "18 m from office")),
+                records = listOf(AttendanceRecordUi("1", "Fri, 27 Nov 2026", "In 08:57 · Out 18:04", "Head Office", "18 m from office")),
             ),
             onBack = {},
         )

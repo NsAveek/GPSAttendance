@@ -15,6 +15,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.AccountAvatar
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
 import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileIntent
@@ -54,24 +57,32 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun ProfileRoute(
     onBack: () -> Unit,
+    onOpenOfficePicker: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel(),
+    // Only for the Office row's current choice; the office belongs to the attendance feature
+    officeViewModel: OfficePickerViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val officeState by officeViewModel.state.collectAsStateWithLifecycle()
     ProfileScreen(
         state = state,
+        officeLabel = officeState.selectedOfficeLabel,
         onBack = onBack,
+        onOpenOfficePicker = onOpenOfficePicker,
         onSelectTheme = { viewModel.onIntent(ProfileIntent.SelectTheme(it)) },
         onSelectClockStyle = { viewModel.onIntent(ProfileIntent.SelectClockStyle(it)) },
         onSignOut = { viewModel.onIntent(ProfileIntent.SignOut) },
     )
 }
 
-/** Account details plus Settings (appearance, Home clock) and sign-out. */
+/** Account details plus Settings (office, appearance, Home clock) and sign-out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     state: ProfileState,
+    officeLabel: String,
     onBack: () -> Unit,
+    onOpenOfficePicker: () -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectClockStyle: (ClockStyle) -> Unit,
     onSignOut: () -> Unit,
@@ -116,6 +127,23 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.semantics { heading() },
                 )
+            }
+            item {
+                OutlinedCard(onClick = onOpenOfficePicker, modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Office", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                officeLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Choose office")
+                    }
+                }
             }
             item {
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -189,7 +217,9 @@ private fun ProfileScreenPreview() {
     GPSAttendanceTheme(darkTheme = true) {
         ProfileScreen(
             state = ProfileState(userName = "Emily Johnson", email = "emily.johnson@x.dummyjson.com", username = "emilys", initials = "EJ"),
+            officeLabel = "Head Office",
             onBack = {},
+            onOpenOfficePicker = {},
             onSelectTheme = {},
             onSelectClockStyle = {},
             onSignOut = {},

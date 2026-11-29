@@ -3,6 +3,8 @@ package aveek.isotopsoftware.gpsattendance.di
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOutUseCase
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
 import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.core.location.LocationError
@@ -48,6 +50,8 @@ class KoinGraphTest {
         koin.get<LoginViewModel>()
         koin.get<HomeViewModel>()
         koin.get<AttendanceHistoryViewModel>()
+        koin.get<OfficePickerViewModel>()
+        koin.get<CheckOutUseCase>()
         koin.get<ProfileViewModel>()
         koin.get<AppViewModel>()
         // One session and one HTTP client for the whole app
