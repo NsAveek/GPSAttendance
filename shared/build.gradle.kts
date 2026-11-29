@@ -24,6 +24,8 @@ kotlin {
             // Swift sees the feature and common types directly from the umbrella framework
             export(project(":core:common"))
             export(project(":feature:auth"))
+            export(project(":feature:attendance"))
+            export(project(":feature:profile"))
         }
     }
 
@@ -32,8 +34,14 @@ kotlin {
             // Umbrella module: aggregates the features for Android and the iOS framework
             api(project(":core:common"))
             api(project(":feature:auth"))
+            api(project(":feature:attendance"))
+            api(project(":feature:profile"))
             implementation(project(":core:network"))
             api(libs.koin.core)
+        }
+        androidMain.dependencies {
+            // androidContext() for the platform module
+            implementation(libs.koin.android)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
