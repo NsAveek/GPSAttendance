@@ -3,9 +3,13 @@ package aveek.isotopsoftware.gpsattendance
 import aveek.isotopsoftware.gpsattendance.di.initKoin
 
 /**
- * Called from Swift as `KoinIosKt.doInitKoinIos(enableNetworkLogs:)` when the iOS app starts.
+ * Called from Swift as `KoinIosKt.doInitKoinIos(enableNetworkLogs:allowSimulatedLocation:)` when the iOS app starts.
  * Pass true only in DEBUG builds.
  */
-fun initKoinIos(enableNetworkLogs: Boolean) {
-    initKoin(enableNetworkLogs = enableNetworkLogs)
+/**
+ * @param allowSimulatedLocation true only in the iOS Simulator, which marks every location as
+ * simulated. Real devices always refuse faked locations.
+ */
+fun initKoinIos(enableNetworkLogs: Boolean, allowSimulatedLocation: Boolean) {
+    initKoin(enableNetworkLogs = enableNetworkLogs, allowSimulatedLocation = allowSimulatedLocation)
 }

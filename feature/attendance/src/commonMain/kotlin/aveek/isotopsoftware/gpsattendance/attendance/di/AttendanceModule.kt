@@ -2,6 +2,7 @@ package aveek.isotopsoftware.gpsattendance.attendance.di
 
 import aveek.isotopsoftware.gpsattendance.attendance.data.InMemoryAttendanceRepository
 import aveek.isotopsoftware.gpsattendance.attendance.data.KeyValueOfficeRepository
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.LocationPolicy
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.AttendanceRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
@@ -23,7 +24,8 @@ val attendanceModule = module {
     single<OfficeRepository> { KeyValueOfficeRepository(get()) }
     single<AttendanceRepository> { InMemoryAttendanceRepository() }
 
-    factory { ReadDeviceLocationUseCase(get()) }
+    // The policy is set when Koin starts (see initKoin); strict when nobody sets it
+    factory { ReadDeviceLocationUseCase(get(), getOrNull<LocationPolicy>() ?: LocationPolicy()) }
     factory { CheckOfficeProximityUseCase(get(), get(), get()) }
     // Explicit constructors so the default time zone parameter is used
     factory { CheckInUseCase(get(), get(), get(), get()) }

@@ -102,16 +102,17 @@ fun OfficePickerScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            val errorMessage = state.errorMessage
             when {
                 state.isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                state.errorMessage != null -> Column(
+                errorMessage != null -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(32.dp),
                 ) {
-                    Text(state.errorMessage, style = MaterialTheme.typography.bodyLarge)
+                    Text(errorMessage, style = MaterialTheme.typography.bodyLarge)
                     Button(onClick = onRetry) { Text("Try again") }
                 }
                 else -> LazyColumn(
