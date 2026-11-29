@@ -42,7 +42,9 @@ class KeyValueOfficeRepository(
     private fun read(userId: String): Office? {
         val saved = store.getString(key(userId)) ?: return null
         return try {
-            json.decodeFromString(SavedOffice.serializer(), saved).toOffice()
+            val office = json.decodeFromString(SavedOffice.serializer(), saved).toOffice()
+            // The company's current record wins (an office may move); the saved copy is the fallback
+            directory.firstOrNull { it.id == office.id } ?: office
         } catch (e: SerializationException) {
             null // Unreadable (for example from an older version): ask the employee to choose again
         } catch (e: IllegalArgumentException) {

@@ -220,7 +220,8 @@ class HomeViewModel(
                     val dayRestarted = before.checkedInToday && !after.checkedInToday
                     val officeChanged = inputs.office?.id != lastOfficeId
                     lastOfficeId = inputs.office?.id
-                    if (dayRestarted || officeChanged) restartPresence()
+                    // Signing out also clears the office; Home is going away, so don't check again
+                    if (inputs.user != null && (dayRestarted || officeChanged)) restartPresence()
                 }
         }
     }
@@ -514,6 +515,7 @@ internal fun checkOutEffect(
 internal fun attendanceErrorMessage(error: AttendanceError, action: String): String = when (error) {
     AttendanceError.NotSignedIn -> "Sign in to record attendance."
     AttendanceError.NoOfficeSelected -> "Choose your office in Settings to $action."
+    AttendanceError.OfficesUnavailable -> "Couldn't load the offices. Please try again."
     AttendanceError.IdentityNotConfirmed -> "Confirm it's you again to $action."
     AttendanceError.AlreadyCheckedInToday -> "You've already checked in today."
     AttendanceError.NotCheckedInToday -> "Check in first. Check-out resets at midnight."

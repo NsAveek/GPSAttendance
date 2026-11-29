@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -52,7 +51,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun OfficePickerRoute(
     onBack: () -> Unit,
-    onSaved: (message: String) -> Unit,
+    onSaved: () -> Unit,
     viewModel: OfficePickerViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -61,7 +60,7 @@ fun OfficePickerRoute(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is OfficePickerEffect.OfficeSaved -> onSaved(effect.message)
+                OfficePickerEffect.OfficeSaved -> onSaved()
                 is OfficePickerEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
             }
         }

@@ -5,7 +5,6 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInRequest
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckOutRequest
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.AttendanceRepository
-import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

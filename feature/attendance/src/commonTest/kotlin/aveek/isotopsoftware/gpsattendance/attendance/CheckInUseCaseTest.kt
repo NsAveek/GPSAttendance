@@ -53,7 +53,7 @@ class CheckInUseCaseTest {
     )
 
     private suspend fun signInWithOffice() {
-        signInWithOffice()
+        session.signIn(user)
         offices.selectOffice(user.id, office)
     }
 

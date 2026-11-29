@@ -6,6 +6,9 @@ import aveek.isotopsoftware.gpsattendance.core.result.AppError
 sealed interface AttendanceError : AppError {
     data object NotSignedIn : AttendanceError
 
+    /** The list of offices couldn't be loaded from the backend. */
+    data object OfficesUnavailable : AttendanceError
+
     /** The employee hasn't chosen their office in Settings yet. */
     data object NoOfficeSelected : AttendanceError
 

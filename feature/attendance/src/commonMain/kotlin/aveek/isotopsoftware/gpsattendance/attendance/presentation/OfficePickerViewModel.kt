@@ -7,6 +7,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetOfficesUs
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveSelectedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.SelectOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,8 +46,8 @@ sealed interface OfficePickerIntent {
 }
 
 sealed interface OfficePickerEffect {
-    /** Saved: the screen can go back to where it was opened from. */
-    data class OfficeSaved(val message: String) : OfficePickerEffect
+    /** Saved: the screen goes back to where it was opened from, which shows the new office. */
+    data object OfficeSaved : OfficePickerEffect
     data class ShowMessage(val message: String) : OfficePickerEffect
 }
 
@@ -65,6 +66,9 @@ class OfficePickerViewModel(
 
     private var offices: List<Office> = emptyList()
     private var selectedId: String? = null
+
+    // Declared before init, which starts the first load
+    private var loadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -86,12 +90,20 @@ class OfficePickerViewModel(
     }
 
     private fun load() {
+        if (loadJob?.isActive == true) return
         mutableState.update { it.copy(isLoading = true, errorMessage = null) }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
-                offices = getOffices()
-                mutableState.update {
-                    it.copy(isLoading = false, offices = offices.map { o -> o.toUi(selectedId) })
+                when (val result = getOffices()) {
+                    is AppResult.Success -> {
+                        offices = result.value
+                        mutableState.update {
+                            it.copy(isLoading = false, offices = offices.map { o -> o.toUi(selectedId) })
+                        }
+                    }
+                    is AppResult.Failure -> mutableState.update {
+                        it.copy(isLoading = false, errorMessage = "Couldn't load the offices.")
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -106,7 +118,7 @@ class OfficePickerViewModel(
         viewModelScope.launch {
             val effect = try {
                 when (selectOffice(office)) {
-                    is AppResult.Success -> OfficePickerEffect.OfficeSaved("You'll check in at ${office.name}.")
+                    is AppResult.Success -> OfficePickerEffect.OfficeSaved
                     is AppResult.Failure -> OfficePickerEffect.ShowMessage("Sign in to choose your office.")
                 }
             } catch (e: CancellationException) {

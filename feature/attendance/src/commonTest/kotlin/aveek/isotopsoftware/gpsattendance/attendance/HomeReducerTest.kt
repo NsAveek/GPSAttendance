@@ -37,7 +37,7 @@ class HomeReducerTest {
         AttendanceRecord("r$atMillis", user.id, office, event(atMillis), checkOutAt?.let { event(it) })
 
     @Test
-    fun checkedInTodayShowsTheTimeAndDisablesTheButton() {
+    fun checkedInTodayShowsTheTimeAndBlocksAttend() {
         val state = reduceHome(HomeState(), user, listOf(record(noonNov29)), LocalDate.parse("2025-11-29"), office, utc)
 
         assertTrue(state.checkedInToday)
