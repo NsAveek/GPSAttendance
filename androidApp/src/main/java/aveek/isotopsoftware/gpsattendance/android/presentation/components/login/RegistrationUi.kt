@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import aveek.isotopsoftware.gpsattendance.android.R
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.compose.CustomTopAppBar
 import aveek.isotopsoftware.gpsattendance.common.DimensionTokens
+import androidx.compose.ui.res.stringResource
 
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -39,7 +40,7 @@ fun RegistrationScreen(
 ) {
     Scaffold(
         topBar = {
-            CustomTopAppBar(title =  "GPS ATTENDANCE", centerAligned = true)
+            CustomTopAppBar(title = stringResource(R.string.registration_title), centerAligned = true)
         }
     ) {
         Box(
@@ -54,7 +55,7 @@ fun RegistrationScreen(
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     Text(
-                        text = "Hi, There",
+                        text = stringResource(R.string.registration_greeting),
                         style = MaterialTheme.typography.displayMedium,
                         modifier = Modifier.padding(top = dimensionResource(id = R.dimen.padding_small))
                     )
@@ -66,8 +67,8 @@ fun RegistrationScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     TextField(
-                        value = "Enter your email",
-                        label = { Text("Email") },
+                        value = stringResource(R.string.registration_email_hint),
+                        label = { Text(stringResource(R.string.registration_email)) },
                         onValueChange = {},
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.medium)
@@ -78,7 +79,7 @@ fun RegistrationScreen(
 
                     TextField(
                         value = "*******",
-                        label = { Text("Password") },
+                        label = { Text(stringResource(R.string.registration_password)) },
                         onValueChange = {},
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.medium)
@@ -90,7 +91,7 @@ fun RegistrationScreen(
 
                     TextField(
                         value = "*******",
-                        label = { Text("Repeat Password") },
+                        label = { Text(stringResource(R.string.registration_repeat_password)) },
                         onValueChange = {},
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.medium)
@@ -106,21 +107,21 @@ fun RegistrationScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text(text = "Register")
+                            Text(text = stringResource(R.string.registration_register))
                         }
                     }
                     Spacer(modifier = modifier.size(DimensionTokens.dimension32.dp))
 
-                    Text(text = "Already Have an Account?")
+                    Text(text = stringResource(R.string.registration_have_account))
                     Spacer(modifier = modifier.size(DimensionTokens.dimension8.dp))
 
-                    Text(text = "Sign In Here", Modifier.clickable {
+                    Text(text = stringResource(R.string.registration_sign_in_here), Modifier.clickable {
                         onLoginClick.invoke()
                     })
                 }
             }
             Text(
-                text = "Powered by Isotop Software Inc.",
+                text = stringResource(R.string.common_powered_by),
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }

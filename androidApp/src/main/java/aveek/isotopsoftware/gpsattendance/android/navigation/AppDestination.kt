@@ -12,4 +12,5 @@ sealed interface AppDestination {
     @Serializable data object Home : AppDestination
     @Serializable data object Profile : AppDestination
     @Serializable data object History : AppDestination
+    @Serializable data object OfficePicker : AppDestination
 }

@@ -1,12 +1,11 @@
 package aveek.isotopsoftware.gpsattendance.attendance.domain.usecase
 
-import aveek.isotopsoftware.gpsattendance.attendance.domain.GeoDistance
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceError
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceEvent
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceRecord
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
-import aveek.isotopsoftware.gpsattendance.core.location.LocationError
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInRequest
+import aveek.isotopsoftware.gpsattendance.attendance.domain.recordOn
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.AttendanceRepository
-import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
-import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.SessionStore
 import aveek.isotopsoftware.gpsattendance.core.time.AppClock
@@ -14,77 +13,64 @@ import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 
-/** Accuracy this poor only comes from approximate (reduced-accuracy) location. */
-private const val APPROXIMATE_LOCATION_ACCURACY_METERS = 1_000.0
+/** A fingerprint / Face ID / screen-lock confirmation is accepted for this long. */
+const val IDENTITY_CONFIRMATION_VALID_MILLIS = 2 * 60_000L
 
 /**
- * Records attendance for the signed-in employee. It only counts when they are within the
- * office radius, from a genuine (not mocked) device location, and once per local day.
+ * Records attendance for the signed-in employee. It only counts when they have confirmed their
+ * identity in the last two minutes, are within their chosen office's radius, from a genuine (not
+ * mocked) device location, and once per local day. The location is always checked again here, at
+ * the moment of the check-in, and is sent to the backend with the office's location.
  */
 class CheckInUseCase(
     private val sessionStore: SessionStore,
-    private val officeRepository: OfficeRepository,
-    private val locationProvider: LocationProvider,
     private val attendanceRepository: AttendanceRepository,
+    private val checkOfficeProximity: CheckOfficeProximityUseCase,
     private val clock: AppClock,
     private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
-    suspend operator fun invoke(): AppResult<AttendanceRecord, CheckInError> {
+    /** @param identityConfirmedAtMillis when the platform's identity check last succeeded. */
+    suspend operator fun invoke(identityConfirmedAtMillis: Long?): AppResult<AttendanceRecord, AttendanceError> {
         val user = sessionStore.currentUser.value
-            ?: return AppResult.Failure(CheckInError.NotSignedIn)
+            ?: return AppResult.Failure(AttendanceError.NotSignedIn)
+
+        val now = clock.nowMillis()
+        if (!isIdentityConfirmationValid(identityConfirmedAtMillis, now)) {
+            return AppResult.Failure(AttendanceError.IdentityNotConfirmed)
+        }
 
         // Check this first, so a second tap never triggers a location request
-        val now = clock.nowMillis()
         val today = epochMillisToLocalDateTime(now, timeZone).date
-        val alreadyCheckedIn = attendanceRepository.records(user.id).first().any {
-            epochMillisToLocalDateTime(it.checkedInAtMillis, timeZone).date == today
+        if (attendanceRepository.records(user.id).first().recordOn(today, timeZone) != null) {
+            return AppResult.Failure(AttendanceError.AlreadyCheckedInToday)
         }
-        if (alreadyCheckedIn) return AppResult.Failure(CheckInError.AlreadyCheckedInToday)
 
-        val office = officeRepository.assignedOffice(user.id)
-
-        val fix = when (val result = locationProvider.currentLocation()) {
+        val proximity = when (val result = checkOfficeProximity()) {
             is AppResult.Success -> result.value
-            is AppResult.Failure -> return AppResult.Failure(
-                when (result.error) {
-                    LocationError.PermissionDenied -> CheckInError.LocationPermissionDenied
-                    LocationError.ApproximateOnly -> CheckInError.PreciseLocationRequired
-                    LocationError.ServicesDisabled -> CheckInError.LocationServicesOff
-                    LocationError.Unavailable -> CheckInError.LocationUnavailable
-                }
-            )
+            is AppResult.Failure -> return AppResult.Failure(result.error)
         }
-
-        // A faked position can't prove the employee is at the office
-        if (fix.isSimulated) return AppResult.Failure(CheckInError.MockLocationDetected)
-
-        // A fix that could be off by more than the radius can't tell inside from outside.
-        // Kilometre-level accuracy means the user only allows approximate location (iOS
-        // "Precise: Off"), which moving around won't fix.
-        val accuracy = fix.accuracyMeters
-        if (accuracy != null && accuracy > office.radiusMeters) {
+        if (!proximity.isWithinRadius) {
             return AppResult.Failure(
-                if (accuracy >= APPROXIMATE_LOCATION_ACCURACY_METERS) {
-                    CheckInError.PreciseLocationRequired
-                } else {
-                    CheckInError.LocationTooImprecise(accuracy, office.radiusMeters)
-                }
+                AttendanceError.OutsideOffice(proximity.distanceMeters, proximity.office.radiusMeters)
             )
         }
 
-        val distance = GeoDistance.metersBetween(fix.point, office.location)
-        if (distance > office.radiusMeters) {
-            return AppResult.Failure(CheckInError.OutsideOffice(distance, office.radiusMeters))
-        }
-
-        val record = AttendanceRecord(
-            id = "${user.id}-$now",
-            userId = user.id,
-            officeName = office.name,
-            checkedInAtMillis = now,
-            distanceMeters = distance,
+        val record = attendanceRepository.checkIn(
+            CheckInRequest(
+                userId = user.id,
+                office = proximity.office,
+                checkIn = AttendanceEvent(
+                    atMillis = now,
+                    location = proximity.fix.point,
+                    accuracyMeters = proximity.fix.accuracyMeters,
+                    distanceMeters = proximity.distanceMeters,
+                ),
+            )
         )
-        attendanceRepository.save(record)
         return AppResult.Success(record)
     }
 }
+
+/** True when the identity was confirmed within [IDENTITY_CONFIRMATION_VALID_MILLIS] of [nowMillis]. */
+fun isIdentityConfirmationValid(confirmedAtMillis: Long?, nowMillis: Long): Boolean =
+    confirmedAtMillis != null && nowMillis - confirmedAtMillis in 0..IDENTITY_CONFIRMATION_VALID_MILLIS

@@ -8,6 +8,7 @@ enum SignedOutRoute: Hashable {
 enum SignedInRoute: Hashable {
     case profile
     case history
+    case officePicker
 }
 
 /// App root: applies the chosen theme and shows the signed-out or signed-in stack, decided by
@@ -18,7 +19,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if app.state.isSignedIn {
-                SignedInRoot()
+                SignedInRoot(clockStyle: app.state.clockStyle)
             } else {
                 SignedOutRoot()
             }
@@ -42,18 +43,22 @@ private struct SignedOutRoot: View {
 }
 
 private struct SignedInRoot: View {
+    let clockStyle: ClockStyle
     @State private var path: [SignedInRoute] = []
 
     var body: some View {
         NavigationStack(path: $path) {
             HomeView(
+                clockStyle: clockStyle,
                 onOpenProfile: { path.append(.profile) },
-                onOpenHistory: { path.append(.history) }
+                onOpenHistory: { path.append(.history) },
+                onChooseOffice: { path.append(.officePicker) }
             )
             .navigationDestination(for: SignedInRoute.self) { route in
                 switch route {
-                case .profile: ProfileView()
+                case .profile: ProfileView(onOpenOfficePicker: { path.append(.officePicker) })
                 case .history: HistoryView()
+                case .officePicker: OfficePickerView()
                 }
             }
         }

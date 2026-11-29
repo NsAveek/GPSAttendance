@@ -50,6 +50,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.biometric)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Koin

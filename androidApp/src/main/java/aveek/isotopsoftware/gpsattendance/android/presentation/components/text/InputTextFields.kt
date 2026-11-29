@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.VisualTransformation
 import aveek.isotopsoftware.gpsattendance.common.GPSAttendanceThemeTypography
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
 
 
 @Composable
@@ -34,7 +36,7 @@ fun TextFields(
         leadingIcon = leadingIcon,
         keyboardOptions = keyboardOptions,
         supportingText = if (supportingTextRequired) {
-            { Text("*required") }
+            { Text(stringResource(R.string.common_required)) }
         } else {
             { Text("") }
         },

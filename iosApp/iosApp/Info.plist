@@ -20,8 +20,10 @@
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID confirms it's you before attendance is recorded at the office.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is checked when you tap Attend, to confirm you're at your office. It isn't tracked in the background.</string>
+	<string>While the Home screen is open, your location is checked to confirm you're at your office before you can record attendance. It isn't tracked when the app is closed or in the background.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

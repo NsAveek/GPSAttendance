@@ -7,6 +7,9 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHist
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerEffect
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerState
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginEffect
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginState
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
@@ -33,6 +36,7 @@ object ViewModels : KoinComponent {
     fun home(): HomeViewModel = get()
     fun history(): AttendanceHistoryViewModel = get()
     fun profile(): ProfileViewModel = get()
+    fun officePicker(): OfficePickerViewModel = get()
 }
 
 /** A running Flow collection; call [cancel] when the screen is gone. */
@@ -74,3 +78,11 @@ fun AttendanceHistoryViewModel.dispose() = release()
 val ProfileViewModel.currentState: ProfileState get() = state.value
 fun ProfileViewModel.observeState(onChange: (ProfileState) -> Unit): FlowSubscription = state.subscribe(onChange)
 fun ProfileViewModel.dispose() = release()
+
+// Office picker (Settings › Office)
+val OfficePickerViewModel.currentState: OfficePickerState get() = state.value
+fun OfficePickerViewModel.observeState(onChange: (OfficePickerState) -> Unit): FlowSubscription =
+    state.subscribe(onChange)
+fun OfficePickerViewModel.observeEffects(onEffect: (OfficePickerEffect) -> Unit): FlowSubscription =
+    effects.subscribe(onEffect)
+fun OfficePickerViewModel.dispose() = release()

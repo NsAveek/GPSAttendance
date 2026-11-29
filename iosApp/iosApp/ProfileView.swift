@@ -1,9 +1,12 @@
 import SwiftUI
 import shared
 
-/// Account details plus Settings (appearance) and sign-out.
+/// Account details plus Settings (office, appearance, Home clock) and sign-out.
 struct ProfileView: View {
+    let onOpenOfficePicker: () -> Void
     @StateObject private var model = ProfileModel()
+    // Only for the Office row's current choice; the office belongs to the attendance feature
+    @StateObject private var office = OfficePickerModel()
     @State private var confirmSignOut = false
 
     var body: some View {
@@ -20,12 +23,26 @@ struct ProfileView: View {
             }
 
             Section {
-                ForEach(model.state.themeOptions, id: \.label) { option in
+                Button(action: onOpenOfficePicker) {
+                    HStack {
+                        Label("Office", systemImage: "mappin.and.ellipse").foregroundColor(AppColors.onSurface)
+                        Spacer()
+                        Text(office.state.selectedOfficeName ?? String(localized: "Not chosen")).foregroundColor(AppColors.onSurfaceVariant)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundColor(AppColors.onSurfaceVariant)
+                    }
+                }
+                .accessibilityHint("Choose the office you check in at")
+            } header: {
+                Text("Settings · Office")
+            }
+
+            Section {
+                ForEach(model.state.themeOptions, id: \.mode) { option in
                     Button {
                         model.selectTheme(option.mode)
                     } label: {
                         HStack {
-                            Text(option.label).foregroundColor(AppColors.onSurface)
+                            Text(option.label.localized).foregroundColor(AppColors.onSurface)
                             Spacer()
                             if option.selected {
                                 Image(systemName: "checkmark").foregroundColor(AppColors.primary)
@@ -36,6 +53,25 @@ struct ProfileView: View {
                 }
             } header: {
                 Text("Settings · Appearance")
+            }
+
+            Section {
+                ForEach(model.state.clockOptions, id: \.style) { option in
+                    Button {
+                        model.selectClockStyle(option.style)
+                    } label: {
+                        HStack {
+                            Text(option.label.localized).foregroundColor(AppColors.onSurface)
+                            Spacer()
+                            if option.selected {
+                                Image(systemName: "checkmark").foregroundColor(AppColors.primary)
+                            }
+                        }
+                    }
+                    .accessibilityAddTraits(option.selected ? .isSelected : [])
+                }
+            } header: {
+                Text("Home clock")
             }
 
             Section {

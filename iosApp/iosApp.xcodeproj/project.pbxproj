@@ -7,6 +7,10 @@
     	objects = {
 
     /* Begin PBXBuildFile section */
+		21F566B3877D01502AAC6F62 /* HomeClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03EB548C97853B1FB5166460 /* HomeClockView.swift */; };
+		5A1C0FFEE0A1B2C3D4E5F603 /* UiTextLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */; };
+		5A1C0FFEE0A1B2C3D4E5F605 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A1C0FFEE0A1B2C3D4E5F606 /* Localizable.strings */; };
+		5A1C0FFEE0A1B2C3D4E5F601 /* OfficePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0FFEE0A1B2C3D4E5F602 /* OfficePickerView.swift */; };
 		51DDE9E5A0A3E1EFD3E48B37 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC12CA7465D29EAB3F45D84 /* HistoryView.swift */; };
 		20291D604D54B654B4323CAE /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0594D7199D3F623D75E0BDF9 /* ProfileView.swift */; };
 		2507B17570876DE9D8D0AC3F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D9582C45138D6C69D42F34 /* HomeView.swift */; };
@@ -34,6 +38,11 @@
     /* End PBXCopyFilesBuildPhase section */
 
     /* Begin PBXFileReference section */
+		03EB548C97853B1FB5166460 /* HomeClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeClockView.swift; sourceTree = "<group>"; };
+		5A1C0FFEE0A1B2C3D4E5F608 /* Head Office.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "Head Office.gpx"; sourceTree = "<group>"; };
+		5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UiTextLocalization.swift; sourceTree = "<group>"; };
+		5A1C0FFEE0A1B2C3D4E5F607 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		5A1C0FFEE0A1B2C3D4E5F602 /* OfficePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfficePickerView.swift; sourceTree = "<group>"; };
 		1AC12CA7465D29EAB3F45D84 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		0594D7199D3F623D75E0BDF9 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		93D9582C45138D6C69D42F34 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -92,6 +101,11 @@
     				7555FF82242A565900829871 /* ContentView.swift */,
     				7555FF8C242A565B00829871 /* Info.plist */,
     				2152FB032600AC8F00CF470E /* iOSApp.swift */,
+				03EB548C97853B1FB5166460 /* HomeClockView.swift */,
+				5A1C0FFEE0A1B2C3D4E5F608 /* Head Office.gpx */,
+				5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */,
+				5A1C0FFEE0A1B2C3D4E5F606 /* Localizable.strings */,
+				5A1C0FFEE0A1B2C3D4E5F602 /* OfficePickerView.swift */,
 				1AC12CA7465D29EAB3F45D84 /* HistoryView.swift */,
 				0594D7199D3F623D75E0BDF9 /* ProfileView.swift */,
 				93D9582C45138D6C69D42F34 /* HomeView.swift */,
@@ -173,6 +187,7 @@
     			files = (
 		058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */,
 		058557BB273AAA24004C7B11 /* Assets.xcassets in Resources */,
+				5A1C0FFEE0A1B2C3D4E5F605 /* Localizable.strings in Resources */,
     			);
     			runOnlyForDeploymentPostprocessing = 0;
     		};
@@ -205,6 +220,9 @@
     			files = (
     				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
     				7555FF83242A565900829871 /* ContentView.swift in Sources */,
+				21F566B3877D01502AAC6F62 /* HomeClockView.swift in Sources */,
+				5A1C0FFEE0A1B2C3D4E5F603 /* UiTextLocalization.swift in Sources */,
+				5A1C0FFEE0A1B2C3D4E5F601 /* OfficePickerView.swift in Sources */,
 				51DDE9E5A0A3E1EFD3E48B37 /* HistoryView.swift in Sources */,
 				20291D604D54B654B4323CAE /* ProfileView.swift in Sources */,
 				2507B17570876DE9D8D0AC3F /* HomeView.swift in Sources */,
@@ -217,7 +235,18 @@
     		};
     /* End PBXSourcesBuildPhase section */
 
-    /* Begin XCBuildConfiguration section */
+    /* Begin PBXVariantGroup section */
+		5A1C0FFEE0A1B2C3D4E5F606 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				5A1C0FFEE0A1B2C3D4E5F607 /* en */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
     		7555FFA3242A565B00829871 /* Debug */ = {
     			isa = XCBuildConfiguration;
     			buildSettings = {

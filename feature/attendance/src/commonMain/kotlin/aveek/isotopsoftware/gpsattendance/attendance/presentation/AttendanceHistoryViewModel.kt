@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 
 data class AttendanceHistoryState(
     val records: List<AttendanceRecordUi> = emptyList(),
@@ -19,7 +18,6 @@ data class AttendanceHistoryState(
 /** Full attendance history for the signed-in employee, newest first. No user actions yet. */
 class AttendanceHistoryViewModel(
     observeAttendance: ObserveAttendanceUseCase,
-    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(AttendanceHistoryState())
@@ -28,7 +26,7 @@ class AttendanceHistoryViewModel(
     init {
         viewModelScope.launch {
             observeAttendance().collect { records ->
-                mutableState.update { it.copy(records = records.map { record -> AttendanceFormatter.toUi(record, timeZone) }) }
+                mutableState.update { it.copy(records = records.map { record -> AttendanceFormatter.toUi(record) }) }
             }
         }
     }
