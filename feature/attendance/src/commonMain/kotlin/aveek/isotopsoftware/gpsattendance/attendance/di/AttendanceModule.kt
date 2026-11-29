@@ -7,6 +7,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.Attendanc
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.LocationProvider
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetAssignedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
@@ -21,8 +22,9 @@ val attendanceModule = module {
 
     factory { CheckInUseCase(get(), get(), get(), get(), get()) }
     factory { ObserveAttendanceUseCase(get(), get()) }
+    factory { GetAssignedOfficeUseCase(get(), get()) }
 
     // Explicit constructors so the default time zone parameter is used
-    viewModel { HomeViewModel(get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get()) }
     viewModel { AttendanceHistoryViewModel(get()) }
 }

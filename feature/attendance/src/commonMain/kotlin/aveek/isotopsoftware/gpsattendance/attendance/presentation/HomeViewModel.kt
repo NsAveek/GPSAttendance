@@ -5,25 +5,35 @@ import androidx.lifecycle.viewModelScope
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceRecord
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetAssignedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.ObserveSignedInUserUseCase
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
 import aveek.isotopsoftware.gpsattendance.core.time.AppClock
 import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
+import aveek.isotopsoftware.gpsattendance.core.time.millisUntilNextLocalMidnight
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 private const val RECENT_RECORD_COUNT = 5
+
+// Re-read the date at least this often: timers can run late while the device sleeps
+private const val MAX_DATE_CHECK_INTERVAL_MILLIS = 60_000L
 
 data class HomeState(
     val userName: String = "",
@@ -32,6 +42,7 @@ data class HomeState(
     val avatarUrl: String? = null,
     val todayStatus: String = "You haven't checked in today",
     val checkedInToday: Boolean = false,
+    val checkInHint: String = "",
     val isCheckingIn: Boolean = false,
     val recentRecords: List<AttendanceRecordUi> = emptyList(),
 ) {
@@ -51,6 +62,7 @@ class HomeViewModel(
     observeSignedInUser: ObserveSignedInUserUseCase,
     observeAttendance: ObserveAttendanceUseCase,
     private val checkInUseCase: CheckInUseCase,
+    private val getAssignedOffice: GetAssignedOfficeUseCase,
     private val clock: AppClock,
     private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) : ViewModel() {
@@ -63,12 +75,30 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
-            combine(observeSignedInUser(), observeAttendance()) { user, records -> user to records }
-                .collect { (user, records) ->
-                    mutableState.update { reduceHome(it, user, records, clock.nowMillis(), timeZone) }
+            // The date is an input too, so "today" rolls over at midnight while the app stays open
+            combine(observeSignedInUser(), observeAttendance(), currentDate()) { user, records, today ->
+                Triple(user, records, today)
+            }.collect { (user, records, today) ->
+                mutableState.update { reduceHome(it, user, records, today, timeZone) }
+            }
+        }
+        viewModelScope.launch {
+            getAssignedOffice()?.let { office ->
+                mutableState.update {
+                    it.copy(checkInHint = "Check in when you're within ${office.radiusMeters.roundToInt()} m of ${office.name}.")
                 }
+            }
         }
     }
+
+    /** Emits the local date now and again whenever it changes. */
+    private fun currentDate() = flow {
+        while (true) {
+            val now = clock.nowMillis()
+            emit(epochMillisToLocalDateTime(now, timeZone).date)
+            delay(minOf(millisUntilNextLocalMidnight(now, timeZone), MAX_DATE_CHECK_INTERVAL_MILLIS))
+        }
+    }.distinctUntilChanged()
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
@@ -80,9 +110,17 @@ class HomeViewModel(
         if (!mutableState.value.canCheckIn) return
         mutableState.update { it.copy(isCheckingIn = true) }
         viewModelScope.launch {
-            val result = checkInUseCase()
-            mutableState.update { it.copy(isCheckingIn = false) }
-            effectChannel.send(HomeEffect.ShowMessage(checkInMessage(result, timeZone)))
+            val message = try {
+                checkInMessage(checkInUseCase(), timeZone)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Unexpected failure (for example from a real location or backend call)
+                "Couldn't record attendance. Please try again."
+            } finally {
+                mutableState.update { it.copy(isCheckingIn = false) }
+            }
+            effectChannel.send(HomeEffect.ShowMessage(message))
         }
     }
 }
@@ -91,10 +129,9 @@ internal fun reduceHome(
     state: HomeState,
     user: SignedInUser?,
     records: List<AttendanceRecord>,
-    nowMillis: Long,
+    today: LocalDate,
     timeZone: TimeZone,
 ): HomeState {
-    val today = epochMillisToLocalDateTime(nowMillis, timeZone).date
     val todayRecord = records.firstOrNull {
         epochMillisToLocalDateTime(it.checkedInAtMillis, timeZone).date == today
     }

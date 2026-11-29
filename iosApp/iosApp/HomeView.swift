@@ -51,7 +51,7 @@ struct HomeView: View {
                 .font(.headline)
                 .foregroundColor(AppColors.onSurface)
                 .multilineTextAlignment(.center)
-            Text("Check in when you're within 100 m of the office.")
+            Text(model.state.checkInHint)
                 .font(.footnote)
                 .foregroundColor(AppColors.onSurfaceVariant)
                 .multilineTextAlignment(.center)

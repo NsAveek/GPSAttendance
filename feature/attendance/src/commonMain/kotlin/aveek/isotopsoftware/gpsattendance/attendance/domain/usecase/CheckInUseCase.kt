@@ -30,6 +30,14 @@ class CheckInUseCase(
         val user = sessionStore.currentUser.value
             ?: return AppResult.Failure(CheckInError.NotSignedIn)
 
+        // Check this first, so a second tap never triggers a location request
+        val now = clock.nowMillis()
+        val today = epochMillisToLocalDateTime(now, timeZone).date
+        val alreadyCheckedIn = attendanceRepository.records(user.id).first().any {
+            epochMillisToLocalDateTime(it.checkedInAtMillis, timeZone).date == today
+        }
+        if (alreadyCheckedIn) return AppResult.Failure(CheckInError.AlreadyCheckedInToday)
+
         val office = officeRepository.assignedOffice(user.id)
 
         val location = when (val result = locationProvider.currentLocation()) {
@@ -46,13 +54,6 @@ class CheckInUseCase(
         if (distance > office.radiusMeters) {
             return AppResult.Failure(CheckInError.OutsideOffice(distance, office.radiusMeters))
         }
-
-        val now = clock.nowMillis()
-        val today = epochMillisToLocalDateTime(now, timeZone).date
-        val alreadyCheckedIn = attendanceRepository.records(user.id).first().any {
-            epochMillisToLocalDateTime(it.checkedInAtMillis, timeZone).date == today
-        }
-        if (alreadyCheckedIn) return AppResult.Failure(CheckInError.AlreadyCheckedInToday)
 
         val record = AttendanceRecord(
             id = "${user.id}-$now",

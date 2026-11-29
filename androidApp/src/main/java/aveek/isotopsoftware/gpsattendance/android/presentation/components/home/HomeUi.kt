@@ -144,7 +144,7 @@ private fun CheckInCard(state: HomeState, onCheckIn: () -> Unit) {
             Text("Today", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(state.todayStatus, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(
-                "Check in when you're within 100 m of the office.",
+                state.checkInHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

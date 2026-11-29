@@ -101,7 +101,6 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     AccountAvatar(initials = state.initials, size = 88.dp)
-                    Spacer(Modifier.width(8.dp))
                     Text(state.userName, style = MaterialTheme.typography.headlineSmall)
                     Text(state.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("@${state.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
