@@ -15,6 +15,7 @@ import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLErrorDomain
 import platform.CoreLocation.kCLErrorLocationUnknown
 import platform.CoreLocation.kCLLocationAccuracyBest
+import platform.Foundation.NSDate
 import platform.Foundation.NSError
 import platform.Foundation.NSRunLoop
 import platform.Foundation.NSRunLoopCommonModes
@@ -61,9 +62,13 @@ private const val MAX_FIX_AGE_SECONDS = 10.0
 
 /**
  * A fix at least this accurate ends the request at once. Rougher fresh fixes (Wi-Fi or cell
- * estimates before GPS settles) are kept, and the best one is reported when the timeout ends.
+ * estimates before GPS settles) are kept, and the best one is reported once
+ * [BEST_FIX_GRACE_SECONDS] have passed, or at the timeout.
  */
 private const val GOOD_ENOUGH_ACCURACY_METERS = 50.0
+
+/** How long to wait for a better fix before settling for the best one so far (often ~65 m indoors). */
+private const val BEST_FIX_GRACE_SECONDS = 3.0
 
 @OptIn(ExperimentalForeignApi::class)
 private class SingleLocationRequest(
@@ -75,6 +80,7 @@ private class SingleLocationRequest(
     private var locationRequested = false
     private var timeout: NSTimer? = null
     private var bestFix: CLLocation? = null
+    private var requestedAt: NSDate? = null
 
     fun start() {
         manager.delegate = this
@@ -95,13 +101,15 @@ private class SingleLocationRequest(
                     locationRequested = true
                     // Continuous updates rather than requestLocation(), which may hand back a cached
                     // position. A fresh, accurate fix ends it early; updates stop in finish()
+                    requestedAt = NSDate()
                     manager.startUpdatingLocation()
                     val timer = NSTimer.timerWithTimeInterval(
                         LOCATION_TIMEOUT_MILLIS / 1000.0,
                         repeats = false,
                     ) { _ ->
                         // Out of time: the best fresh fix so far, however rough, or none
-                        finish(bestFix?.let { AppResult.Success(it.toFix()) } ?: AppResult.Failure(LocationError.Unavailable))
+                        val best = bestFix
+                        finish(if (best != null) AppResult.Success(best.toFix()) else AppResult.Failure(LocationError.Unavailable))
                     }
                     // Common modes, so the timeout still fires while the user is scrolling
                     NSRunLoop.mainRunLoop.addTimer(timer, forMode = NSRunLoopCommonModes)
@@ -126,9 +134,13 @@ private class SingleLocationRequest(
         if (location.horizontalAccuracy < 0) return
         if (location.horizontalAccuracy <= GOOD_ENOUGH_ACCURACY_METERS) {
             finish(AppResult.Success(location.toFix()))
-        } else if (bestFix.let { it == null || location.horizontalAccuracy < it.horizontalAccuracy }) {
-            bestFix = location
+            return
         }
+        val best = bestFix
+        if (best == null || location.horizontalAccuracy < best.horizontalAccuracy) bestFix = location
+        val waited = requestedAt?.let { -it.timeIntervalSinceNow } ?: 0.0
+        // Indoors the accuracy may never get under 50 m; don't hold every check for the full timeout
+        if (waited >= BEST_FIX_GRACE_SECONDS) bestFix?.let { finish(AppResult.Success(it.toFix())) }
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
@@ -160,6 +172,7 @@ private class SingleLocationRequest(
         timeout?.invalidate()
         timeout = null
         bestFix = null
+        requestedAt = null
         manager.stopUpdatingLocation()
         manager.delegate = null
     }
