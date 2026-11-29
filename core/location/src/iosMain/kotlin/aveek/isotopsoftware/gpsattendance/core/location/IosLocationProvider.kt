@@ -6,7 +6,6 @@ import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import platform.CoreLocation.CLLocation
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
@@ -15,12 +14,16 @@ import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLLocationAccuracyBest
 import platform.Foundation.NSError
+import platform.Foundation.NSTimer
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
 /**
  * One fix from CoreLocation. Asks for "While Using the App" permission the first time
- * (iOS shows its own prompt, with the text from Info.plist).
+ * (iOS shows its own prompt, with the text from Info.plist). The timeout starts only once the
+ * fix is requested, so time spent answering the prompt doesn't count.
  */
 class IosLocationProvider : LocationProvider {
 
@@ -28,10 +31,7 @@ class IosLocationProvider : LocationProvider {
     private var activeRequest: SingleLocationRequest? = null
 
     override suspend fun currentLocation(): AppResult<LocationFix, LocationError> =
-        withContext(Dispatchers.Main) {
-            withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) { requestOnce() }
-                ?: AppResult.Failure(LocationError.Unavailable)
-        }
+        withContext(Dispatchers.Main) { requestOnce() }
 
     private suspend fun requestOnce(): AppResult<LocationFix, LocationError> =
         suspendCancellableCoroutine { continuation ->
@@ -40,10 +40,12 @@ class IosLocationProvider : LocationProvider {
                 if (continuation.isActive) continuation.resume(result)
             }
             activeRequest = request
-            // Cancellation (timeout) happens on the main dispatcher, the same thread as the request
+            // Cancellation can come from any thread; CLLocationManager must be used on main
             continuation.invokeOnCancellation {
-                request.cancel()
-                activeRequest = null
+                dispatch_async(dispatch_get_main_queue()) {
+                    request.cancel()
+                    activeRequest = null
+                }
             }
             request.start()
         }
@@ -57,6 +59,7 @@ private class SingleLocationRequest(
     private val manager = CLLocationManager()
     private var finished = false
     private var locationRequested = false
+    private var timeout: NSTimer? = null
 
     fun start() {
         manager.delegate = this
@@ -66,7 +69,7 @@ private class SingleLocationRequest(
 
     fun cancel() {
         finished = true
-        manager.delegate = null
+        stop()
     }
 
     private fun handleAuthorization() {
@@ -76,6 +79,10 @@ private class SingleLocationRequest(
                 if (!locationRequested) {
                     locationRequested = true
                     manager.requestLocation()
+                    timeout = NSTimer.scheduledTimerWithTimeInterval(
+                        LOCATION_TIMEOUT_MILLIS / 1000.0,
+                        repeats = false,
+                    ) { _ -> finish(AppResult.Failure(LocationError.Unavailable)) }
                 }
             }
             else -> finish(AppResult.Failure(deniedReason())) // denied or restricted
@@ -116,7 +123,14 @@ private class SingleLocationRequest(
     private fun finish(result: AppResult<LocationFix, LocationError>) {
         if (finished) return
         finished = true
-        manager.delegate = null
+        stop()
         onResult(result)
+    }
+
+    private fun stop() {
+        timeout?.invalidate()
+        timeout = null
+        manager.stopUpdatingLocation()
+        manager.delegate = null
     }
 }

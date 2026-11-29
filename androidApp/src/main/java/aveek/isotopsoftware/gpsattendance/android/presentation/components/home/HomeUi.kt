@@ -122,9 +122,10 @@ fun HomeRoute(
     )
 }
 
-private fun Context.hasLocationPermission(): Boolean = locationPermissions.any {
-    checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-}
+// Precise location is required; asking again after an "Approximate" grant shows Android's
+// upgrade-to-precise dialog
+private fun Context.hasLocationPermission(): Boolean =
+    checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 private fun Context.openAppSettings() {
     startActivity(

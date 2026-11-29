@@ -64,6 +64,7 @@ class AndroidLocationProvider(context: Context) : LocationProvider {
         client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancellation.token)
             .addOnSuccessListener { location -> continuation.resume(location) }
             .addOnFailureListener { continuation.resume(null) }
+            .addOnCanceledListener { continuation.resume(null) }
         continuation.invokeOnCancellation { cancellation.cancel() }
     }
 }

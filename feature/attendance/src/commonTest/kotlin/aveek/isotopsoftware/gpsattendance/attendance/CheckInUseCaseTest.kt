@@ -125,6 +125,15 @@ class CheckInUseCaseTest {
     }
 
     @Test
+    fun locationServicesOffIsReported() = runTest {
+        session.signIn(user)
+        location = AppResult.Failure(LocationError.ServicesDisabled)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.LocationServicesOff, failure.error)
+    }
+
+    @Test
     fun secondCheckInTheSameDayNeverAsksForLocation() = runTest {
         session.signIn(user)
         checkIn()
