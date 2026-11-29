@@ -6,6 +6,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceReco
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.IDENTITY_CONFIRMATION_VALID_MILLIS
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetAssignedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
@@ -41,9 +42,6 @@ private const val MAX_DATE_CHECK_INTERVAL_MILLIS = 60_000L
 /** While Home is visible, re-check the location this often so the card lights up on arrival. */
 private const val PRESENCE_POLL_INTERVAL_MILLIS = 30_000L
 
-/** A successful fingerprint / Face ID check unlocks Attend for this long. */
-private const val IDENTITY_VALID_MILLIS = 2 * 60_000L
-
 /** Where the employee is, as last checked while Home was visible. */
 enum class PresenceStatus { CHECKING, AT_OFFICE, AWAY, LOCATION_PROBLEM }
 
@@ -71,6 +69,8 @@ data class HomeState(
     val locationIssue: LocationIssue? = null,
     val isRefreshingPresence: Boolean = false,
     val identityVerified: Boolean = false,
+    /** When the identity check last succeeded; the check-in rule decides if it is still valid. */
+    val identityConfirmedAtMillis: Long? = null,
 ) {
     /** At the office with identity confirmed: the card glows green and Attend is enabled. */
     val isReadyToCheckIn: Boolean
@@ -243,16 +243,17 @@ class HomeViewModel(
     }
 
     private fun onIdentityVerified() {
-        mutableState.update { it.copy(identityVerified = true) }
+        mutableState.update { reduceIdentityConfirmed(it, clock.nowMillis()) }
+        // Display only: the check-in rule itself rejects a stale confirmation
         identityExpiryJob?.cancel()
         identityExpiryJob = viewModelScope.launch {
-            delay(IDENTITY_VALID_MILLIS)
-            mutableState.update { it.copy(identityVerified = false) }
+            delay(IDENTITY_CONFIRMATION_VALID_MILLIS)
+            mutableState.update { reduceIdentityCleared(it) }
         }
     }
 
     private fun onIdentityNotVerified(reason: IdentityFailure) {
-        mutableState.update { it.copy(identityVerified = false) }
+        mutableState.update { reduceIdentityCleared(it) }
         val message = when (reason) {
             IdentityFailure.CANCELLED -> null
             IdentityFailure.UNAVAILABLE -> "Set up a fingerprint, Face ID or screen lock on this device to check in."
@@ -267,7 +268,7 @@ class HomeViewModel(
         viewModelScope.launch {
             var succeeded = false
             val effect = try {
-                val result = checkInUseCase()
+                val result = checkInUseCase(mutableState.value.identityConfirmedAtMillis)
                 succeeded = result is AppResult.Success
                 checkInEffect(result, timeZone)
             } catch (e: CancellationException) {
@@ -282,7 +283,7 @@ class HomeViewModel(
             if (succeeded) {
                 stopPresenceUpdates()
                 identityExpiryJob?.cancel()
-                mutableState.update { it.copy(identityVerified = false) }
+                mutableState.update { reduceIdentityCleared(it) }
             } else {
                 // The location may have changed; show the latest on the card
                 startPresenceUpdates()
@@ -335,6 +336,7 @@ internal fun checkInMessage(
         "Checked in at ${AttendanceFormatter.timeLabel(result.value.checkedInAtMillis, timeZone)}"
     is AppResult.Failure -> when (val error = result.error) {
         CheckInError.NotSignedIn -> "Sign in to record attendance."
+        CheckInError.IdentityNotConfirmed -> "Confirm it's you again to check in."
         CheckInError.AlreadyCheckedInToday -> "You've already checked in today."
         CheckInError.LocationPermissionDenied -> "Allow location access to check in."
         CheckInError.LocationUnavailable -> "Couldn't get your location. Move near a window or outside and try again."
@@ -364,11 +366,10 @@ internal fun reducePresence(
                 locationIssue = null,
             )
         } else {
-            state.copy(
+            reduceIdentityCleared(state).copy(
                 presence = PresenceStatus.AWAY,
                 presenceMessage = "You're ${proximity.distanceMeters.roundToInt()} m from ${proximity.office.name}",
                 locationIssue = null,
-                identityVerified = false,
             )
         }
     }
@@ -385,15 +386,21 @@ internal fun reducePresence(
             CheckInError.LocationUnavailable ->
                 LocationIssue.OTHER to "Couldn't get your location. Move near a window or outside."
             CheckInError.NotSignedIn -> LocationIssue.OTHER to "Sign in to record attendance."
+            CheckInError.IdentityNotConfirmed -> LocationIssue.OTHER to "Confirm it's you to check in."
             CheckInError.AlreadyCheckedInToday -> LocationIssue.OTHER to "You've already checked in today."
             is CheckInError.OutsideOffice -> LocationIssue.OTHER to
                 "You're ${error.distanceMeters.roundToInt()} m from the office."
         }
-        state.copy(
+        reduceIdentityCleared(state).copy(
             presence = PresenceStatus.LOCATION_PROBLEM,
             locationIssue = issue,
             presenceMessage = message,
-            identityVerified = false,
         )
     }
 }
+
+internal fun reduceIdentityConfirmed(state: HomeState, nowMillis: Long): HomeState =
+    state.copy(identityVerified = true, identityConfirmedAtMillis = nowMillis)
+
+internal fun reduceIdentityCleared(state: HomeState): HomeState =
+    state.copy(identityVerified = false, identityConfirmedAtMillis = null)

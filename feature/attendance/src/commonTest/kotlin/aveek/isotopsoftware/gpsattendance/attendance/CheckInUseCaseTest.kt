@@ -10,6 +10,7 @@ import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.IDENTITY_CONFIRMATION_VALID_MILLIS
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.InMemorySessionStore
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
@@ -58,7 +59,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(GeoPoint(3.0005, 101.0)) // about 56 m away
 
-        val result = checkIn()
+        val result = checkIn(now)
 
         assertIs<AppResult.Success<*>>(result)
         assertEquals(1, records.records(user.id).first().size)
@@ -69,7 +70,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(GeoPoint(3.002, 101.0)) // about 222 m away
 
-        val result = checkIn()
+        val result = checkIn(now)
 
         val failure = assertIs<AppResult.Failure<*>>(result)
         assertIs<CheckInError.OutsideOffice>(failure.error)
@@ -78,27 +79,27 @@ class CheckInUseCaseTest {
 
     @Test
     fun onlyASignedInEmployeeCanCheckIn() = runTest {
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.NotSignedIn, failure.error)
     }
 
     @Test
     fun allowsOneCheckInPerDay() = runTest {
         session.signIn(user)
-        checkIn()
+        checkIn(now)
         now = noon + 60 * 60 * 1000 // an hour later, same day
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.AlreadyCheckedInToday, failure.error)
     }
 
     @Test
     fun allowsCheckInAgainTheNextDay() = runTest {
         session.signIn(user)
-        checkIn()
+        checkIn(now)
         now = noon + 24 * 60 * 60 * 1000
 
-        assertIs<AppResult.Success<*>>(checkIn())
+        assertIs<AppResult.Success<*>>(checkIn(now))
         assertEquals(2, records.records(user.id).first().size)
     }
 
@@ -107,7 +108,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(office.location, simulated = true)
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.MockLocationDetected, failure.error)
         assertEquals(0, records.records(user.id).first().size)
     }
@@ -117,7 +118,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(office.location, accuracy = 350.0)
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertIs<CheckInError.LocationTooImprecise>(failure.error)
     }
 
@@ -126,7 +127,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(office.location, accuracy = 2_500.0) // iOS "Precise: Off"
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.PreciseLocationRequired, failure.error)
     }
 
@@ -135,7 +136,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(office.location, accuracy = 100.0)
 
-        assertIs<AppResult.Success<*>>(checkIn())
+        assertIs<AppResult.Success<*>>(checkIn(now))
     }
 
     @Test
@@ -143,7 +144,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = fixAt(office.location, accuracy = null)
 
-        assertIs<AppResult.Success<*>>(checkIn())
+        assertIs<AppResult.Success<*>>(checkIn(now))
     }
 
     @Test
@@ -151,7 +152,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = AppResult.Failure(LocationError.Unavailable)
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.LocationUnavailable, failure.error)
     }
 
@@ -160,7 +161,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = AppResult.Failure(LocationError.ApproximateOnly)
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.PreciseLocationRequired, failure.error)
     }
 
@@ -169,17 +170,17 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = AppResult.Failure(LocationError.ServicesDisabled)
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.LocationServicesOff, failure.error)
     }
 
     @Test
     fun secondCheckInTheSameDayNeverAsksForLocation() = runTest {
         session.signIn(user)
-        checkIn()
+        checkIn(now)
         location = AppResult.Failure(LocationError.ServicesDisabled) // would fail if it were asked
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.AlreadyCheckedInToday, failure.error)
     }
 
@@ -188,7 +189,7 @@ class CheckInUseCaseTest {
         session.signIn(user)
         location = AppResult.Failure(LocationError.PermissionDenied)
 
-        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(now))
         assertEquals(CheckInError.LocationPermissionDenied, failure.error)
     }
 
@@ -201,5 +202,30 @@ class CheckInUseCaseTest {
             as aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
         assertEquals(false, proximity.isWithinRadius)
         assertEquals(0, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun checkInNeedsAnIdentityConfirmation() = runTest {
+        session.signIn(user)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(null))
+        assertEquals(CheckInError.IdentityNotConfirmed, failure.error)
+        assertEquals(0, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun staleIdentityConfirmationIsRejected() = runTest {
+        session.signIn(user)
+        val confirmedAt = now - IDENTITY_CONFIRMATION_VALID_MILLIS - 1
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn(confirmedAt))
+        assertEquals(CheckInError.IdentityNotConfirmed, failure.error)
+    }
+
+    @Test
+    fun confirmationWithinTwoMinutesIsAccepted() = runTest {
+        session.signIn(user)
+
+        assertIs<AppResult.Success<*>>(checkIn(now - IDENTITY_CONFIRMATION_VALID_MILLIS))
     }
 }
