@@ -70,6 +70,12 @@ private const val GOOD_ENOUGH_ACCURACY_METERS = 50.0
 /** How long to wait for a better fix before settling for the best one so far (often ~65 m indoors). */
 private const val BEST_FIX_GRACE_SECONDS = 3.0
 
+/**
+ * Settling early needs a fix at least this good (the usual office radius). A rougher one, such
+ * as a cell estimate, would read as "precise location off", so keep waiting until the timeout.
+ */
+private const val SETTLE_EARLY_MAX_ACCURACY_METERS = 100.0
+
 @OptIn(ExperimentalForeignApi::class)
 private class SingleLocationRequest(
     private val onResult: (AppResult<LocationFix, LocationError>) -> Unit,
@@ -81,6 +87,7 @@ private class SingleLocationRequest(
     private var timeout: NSTimer? = null
     private var bestFix: CLLocation? = null
     private var requestedAt: NSDate? = null
+    private var graceTimer: NSTimer? = null
 
     fun start() {
         manager.delegate = this
@@ -114,6 +121,12 @@ private class SingleLocationRequest(
                     // Common modes, so the timeout still fires while the user is scrolling
                     NSRunLoop.mainRunLoop.addTimer(timer, forMode = NSRunLoopCommonModes)
                     timeout = timer
+                    // A still phone may send few updates; check again once the grace time is over
+                    val grace = NSTimer.timerWithTimeInterval(BEST_FIX_GRACE_SECONDS, repeats = false) { _ ->
+                        settleEarlyIfGoodEnough()
+                    }
+                    NSRunLoop.mainRunLoop.addTimer(grace, forMode = NSRunLoopCommonModes)
+                    graceTimer = grace
                 }
             }
             else -> finish(AppResult.Failure(deniedReason())) // denied or restricted
@@ -139,8 +152,13 @@ private class SingleLocationRequest(
         val best = bestFix
         if (best == null || location.horizontalAccuracy < best.horizontalAccuracy) bestFix = location
         val waited = requestedAt?.let { -it.timeIntervalSinceNow } ?: 0.0
-        // Indoors the accuracy may never get under 50 m; don't hold every check for the full timeout
-        if (waited >= BEST_FIX_GRACE_SECONDS) bestFix?.let { finish(AppResult.Success(it.toFix())) }
+        if (waited >= BEST_FIX_GRACE_SECONDS) settleEarlyIfGoodEnough()
+    }
+
+    /** Indoors the accuracy may never get under 50 m; don't hold every check for the full timeout. */
+    private fun settleEarlyIfGoodEnough() {
+        val best = bestFix ?: return
+        if (best.horizontalAccuracy <= SETTLE_EARLY_MAX_ACCURACY_METERS) finish(AppResult.Success(best.toFix()))
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
@@ -171,6 +189,8 @@ private class SingleLocationRequest(
     private fun stop() {
         timeout?.invalidate()
         timeout = null
+        graceTimer?.invalidate()
+        graceTimer = null
         bestFix = null
         requestedAt = null
         manager.stopUpdatingLocation()
