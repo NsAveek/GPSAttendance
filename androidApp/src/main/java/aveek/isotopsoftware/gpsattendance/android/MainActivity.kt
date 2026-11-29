@@ -35,7 +35,10 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.components.compos
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.home.HomeScreen
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.LoginScreen
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.RegistrationScreen
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.navigation.AppBottomBar
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.navigation.bottomBarTabs
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.profile.ProfileScreen
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.settings.SettingsUi
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
 import aveek.isotopsoftware.gpsattendance.android.presentation.util.Screens
 import aveek.isotopsoftware.gpsattendance.common.DimensionTokens
@@ -59,33 +62,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @Composable
     private fun MainContent() {
+        val topBarState = rememberSaveable { (mutableStateOf(true)) }
+        val navController = rememberNavController()
+        val navBackStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = navBackStackEntry?.destination?.route
+        when (currentRoute) {
+            Screens.ProfileScreen.route -> {
+                topBarState.value = false
+            }
+        }
+        // The bottom bar belongs to the signed-in screens only, never Login or Registration
+        val showBottomBar = bottomBarTabs.any { it.screen.route == currentRoute }
+
         Scaffold(
-            content = {
-                val bottomBarState = rememberSaveable { (mutableStateOf(true)) }
-                val topBarState = rememberSaveable { (mutableStateOf(true)) }
-                val navController = rememberNavController()
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                when (navBackStackEntry?.destination?.route) {
-                    Screens.LoginScreen.route -> {
-
-                    }
-
-                    Screens.RegistrationScreen.route -> {
-
-                    }
-
-                    Screens.ProfileScreen.route -> {
-                        bottomBarState.value = true
-                        topBarState.value = false
-                    }
+            bottomBar = {
+                if (showBottomBar) {
+                    AppBottomBar(
+                        currentRoute = currentRoute,
+                        onTabSelected = { screen ->
+                            navController.navigate(screen.route) {
+                                // Keep a single copy of each tab and remember its state when switching
+                                popUpTo(Screens.HomeScreen.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
                 }
-
+            },
+            content = { innerPadding ->
                 NavHost(
                     navController = navController,
-                    startDestination = Screens.LoginScreen.route
+                    startDestination = Screens.LoginScreen.route,
+                    // Only reserve space for the bottom bar; each screen handles its own top bar
+                    modifier = Modifier.padding(
+                        bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else 0.dp
+                    )
                 ) {
                     composable(Screens.LoginScreen.route) {
                         val authState by viewModel.authenticationState.collectAsStateWithLifecycle()
@@ -126,6 +140,9 @@ class MainActivity : ComponentActivity() {
                             contentPadding = PaddingValues(DimensionTokens.dimension40.dp),
                             userEmail = (authState as? AuthenticationState.Success<*>)?.account?.toString()
                         )
+                    }
+                    composable(Screens.SettingsScreen.route) {
+                        SettingsUi(paddingValues = PaddingValues(0.dp))
                     }
                     composable(Screens.ProfileScreen.route) {
                         ProfileScreen(
