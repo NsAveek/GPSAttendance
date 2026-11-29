@@ -116,6 +116,40 @@ class CheckInUseCaseTest {
     }
 
     @Test
+    fun kilometreLevelAccuracyAsksForPreciseLocation() = runTest {
+        session.signIn(user)
+        location = fixAt(office.location, accuracy = 2_500.0) // iOS "Precise: Off"
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.PreciseLocationRequired, failure.error)
+    }
+
+    @Test
+    fun accuracyEqualToTheRadiusIsAccepted() = runTest {
+        session.signIn(user)
+        location = fixAt(office.location, accuracy = 100.0)
+
+        assertIs<AppResult.Success<*>>(checkIn())
+    }
+
+    @Test
+    fun unknownAccuracyIsAccepted() = runTest {
+        session.signIn(user)
+        location = fixAt(office.location, accuracy = null)
+
+        assertIs<AppResult.Success<*>>(checkIn())
+    }
+
+    @Test
+    fun noFixIsReportedAsUnavailable() = runTest {
+        session.signIn(user)
+        location = AppResult.Failure(LocationError.Unavailable)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.LocationUnavailable, failure.error)
+    }
+
+    @Test
     fun approximateOnlyPermissionAsksForPreciseLocation() = runTest {
         session.signIn(user)
         location = AppResult.Failure(LocationError.ApproximateOnly)

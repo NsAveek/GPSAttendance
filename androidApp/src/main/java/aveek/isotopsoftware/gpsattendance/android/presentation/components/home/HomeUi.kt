@@ -90,16 +90,22 @@ fun HomeRoute(
     val scope = rememberCoroutineScope()
 
     // Android needs an Activity to ask for location, so the permission is requested here,
-    // right when the employee taps Attend. Precision and the 100 m rule are checked in shared code.
+    // right when the employee taps Attend. Precision and the office radius are checked in shared code.
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        if (grants.values.any { it }) {
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             viewModel.onIntent(HomeIntent.CheckIn)
         } else {
+            // Denied, or only approximate allowed: once Android stops asking, only Settings can fix it
+            val approximateOnly = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
             scope.launch {
                 val result = snackbarHostState.showSnackbar(
-                    message = "Location access is needed to check in.",
+                    message = if (approximateOnly) {
+                        "Precise location is needed to check in."
+                    } else {
+                        "Location access is needed to check in."
+                    },
                     actionLabel = "Settings",
                 )
                 if (result == SnackbarResult.ActionPerformed) context.openAppSettings()

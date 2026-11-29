@@ -14,6 +14,9 @@ import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 
+/** Accuracy this poor only comes from approximate (reduced-accuracy) location. */
+private const val APPROXIMATE_LOCATION_ACCURACY_METERS = 1_000.0
+
 /**
  * Records attendance for the signed-in employee. It only counts when they are within the
  * office radius, from a genuine (not mocked) device location, and once per local day.
@@ -55,10 +58,18 @@ class CheckInUseCase(
         // A faked position can't prove the employee is at the office
         if (fix.isSimulated) return AppResult.Failure(CheckInError.MockLocationDetected)
 
-        // A fix that could be off by more than the radius can't tell inside from outside
+        // A fix that could be off by more than the radius can't tell inside from outside.
+        // Kilometre-level accuracy means the user only allows approximate location (iOS
+        // "Precise: Off"), which moving around won't fix.
         val accuracy = fix.accuracyMeters
         if (accuracy != null && accuracy > office.radiusMeters) {
-            return AppResult.Failure(CheckInError.LocationTooImprecise(accuracy, office.radiusMeters))
+            return AppResult.Failure(
+                if (accuracy >= APPROXIMATE_LOCATION_ACCURACY_METERS) {
+                    CheckInError.PreciseLocationRequired
+                } else {
+                    CheckInError.LocationTooImprecise(accuracy, office.radiusMeters)
+                }
+            )
         }
 
         val distance = GeoDistance.metersBetween(fix.point, office.location)

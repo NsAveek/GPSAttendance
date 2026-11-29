@@ -35,8 +35,9 @@ class IosLocationProvider : LocationProvider {
 
     private suspend fun requestOnce(): AppResult<LocationFix, LocationError> =
         suspendCancellableCoroutine { continuation ->
-            val request = SingleLocationRequest { result ->
-                activeRequest = null
+            lateinit var request: SingleLocationRequest
+            request = SingleLocationRequest { result ->
+                if (activeRequest === request) activeRequest = null
                 if (continuation.isActive) continuation.resume(result)
             }
             activeRequest = request
@@ -44,7 +45,7 @@ class IosLocationProvider : LocationProvider {
             continuation.invokeOnCancellation {
                 dispatch_async(dispatch_get_main_queue()) {
                     request.cancel()
-                    activeRequest = null
+                    if (activeRequest === request) activeRequest = null
                 }
             }
             request.start()
@@ -97,13 +98,14 @@ private class SingleLocationRequest(
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         val location = didUpdateLocations.lastOrNull() as? CLLocation
             ?: return finish(AppResult.Failure(LocationError.Unavailable))
+        // A negative accuracy means CoreLocation marks the coordinate itself as invalid
+        if (location.horizontalAccuracy < 0) return finish(AppResult.Failure(LocationError.Unavailable))
         val point = location.coordinate.useContents { GeoPoint(latitude, longitude) }
         finish(
             AppResult.Success(
                 LocationFix(
                     point = point,
-                    // A negative accuracy means the coordinate is invalid
-                    accuracyMeters = location.horizontalAccuracy.takeIf { it >= 0 },
+                    accuracyMeters = location.horizontalAccuracy,
                     isSimulated = location.sourceInformation?.isSimulatedBySoftware == true,
                 )
             )

@@ -7,7 +7,8 @@ data class GeoPoint(val latitude: Double, val longitude: Double)
 
 /**
  * One position as the device reported it. The provider only reports facts; whether a fix is
- * good enough (accuracy, simulated) is decided by the feature that uses it.
+ * good enough (accuracy, simulated) is decided by the feature that uses it. Providers never
+ * emit a fix whose coordinate the platform marks as invalid; that is [LocationError.Unavailable].
  */
 data class LocationFix(
     val point: GeoPoint,
