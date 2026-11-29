@@ -1,10 +1,10 @@
 package aveek.isotopsoftware.gpsattendance.di
 
 import aveek.isotopsoftware.gpsattendance.attendance.di.attendanceModule
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.LocationPolicy
 import aveek.isotopsoftware.gpsattendance.core.di.coreModule
 import aveek.isotopsoftware.gpsattendance.profile.di.profileModule
 import org.koin.core.module.Module
-import aveek.isotopsoftware.gpsattendance.attendance.domain.model.LocationPolicy
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 

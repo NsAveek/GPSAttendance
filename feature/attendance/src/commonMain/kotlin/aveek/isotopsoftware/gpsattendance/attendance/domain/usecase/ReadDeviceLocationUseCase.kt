@@ -7,7 +7,10 @@ import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 
-/** One genuine (not mocked) location fix from the device, for check-in and check-out alike. */
+/**
+ * One genuine (not mocked) location fix from the device, for check-in and check-out alike.
+ * Simulated fixes are refused unless [LocationPolicy] allows them (iOS Simulator only).
+ */
 class ReadDeviceLocationUseCase(
     private val locationProvider: LocationProvider,
     private val policy: LocationPolicy = LocationPolicy(),
@@ -25,7 +28,9 @@ class ReadDeviceLocationUseCase(
             )
         }
         // A faked position can't prove where the employee is
-        if (fix.isSimulated && !policy.allowSimulatedLocation) return AppResult.Failure(AttendanceError.MockLocationDetected)
+        if (fix.isSimulated && !policy.allowSimulatedLocation) {
+            return AppResult.Failure(AttendanceError.MockLocationDetected)
+        }
         return AppResult.Success(fix)
     }
 }
