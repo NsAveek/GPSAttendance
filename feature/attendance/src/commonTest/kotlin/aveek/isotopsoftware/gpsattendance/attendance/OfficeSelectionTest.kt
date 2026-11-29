@@ -18,6 +18,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceText
+import aveek.isotopsoftware.gpsattendance.core.text.TextArg
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 
 class OfficeSelectionTest {
 
@@ -85,7 +88,10 @@ class OfficeSelectionTest {
     fun pickerRowShowsCoordinatesAndRadius() {
         val row = hq.toUi(selectedId = "hq")
         assertTrue(row.isSelected)
-        assertEquals("3.1299, 101.6271 · within 100 m", row.detail)
+        assertEquals(
+            UiText(AttendanceText.OFFICE_DETAIL, TextArg.Plain("3.1299"), TextArg.Plain("101.6271"), TextArg.Number(100)),
+            row.detail,
+        )
         assertEquals("-0.5000", (-0.5).fixed4())
         assertEquals("101.0001", 101.00006.fixed4())
     }

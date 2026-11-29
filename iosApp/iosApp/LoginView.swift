@@ -34,7 +34,7 @@ struct LoginView: View {
                 .padding(.top, 16)
 
                 if let error = model.state.errorMessage {
-                    Text(error)
+                    Text(error.localized)
                         .font(.footnote)
                         .foregroundColor(AppColors.error)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,7 +105,7 @@ struct RegistrationView: View {
                 }
                 OutlinedField(systemImage: "lock") { SecureField("Password", text: $password) }
                 PrimaryButton(title: "Register") {
-                    message = "Registration isn't available yet. Ask your administrator for an account."
+                    message = String(localized: "Registration isn't available yet. Ask your administrator for an account.")
                 }
                 .padding(.top, 8)
                 HStack(spacing: 4) {

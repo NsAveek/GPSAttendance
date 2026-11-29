@@ -27,7 +27,7 @@ struct ProfileView: View {
                     HStack {
                         Label("Office", systemImage: "mappin.and.ellipse").foregroundColor(AppColors.onSurface)
                         Spacer()
-                        Text(office.state.selectedOfficeLabel).foregroundColor(AppColors.onSurfaceVariant)
+                        Text(office.state.selectedOfficeName ?? String(localized: "Not chosen")).foregroundColor(AppColors.onSurfaceVariant)
                         Image(systemName: "chevron.right").font(.footnote).foregroundColor(AppColors.onSurfaceVariant)
                     }
                 }
@@ -37,12 +37,12 @@ struct ProfileView: View {
             }
 
             Section {
-                ForEach(model.state.themeOptions, id: \.label) { option in
+                ForEach(model.state.themeOptions, id: \.mode) { option in
                     Button {
                         model.selectTheme(option.mode)
                     } label: {
                         HStack {
-                            Text(option.label).foregroundColor(AppColors.onSurface)
+                            Text(option.label.localized).foregroundColor(AppColors.onSurface)
                             Spacer()
                             if option.selected {
                                 Image(systemName: "checkmark").foregroundColor(AppColors.primary)
@@ -56,12 +56,12 @@ struct ProfileView: View {
             }
 
             Section {
-                ForEach(model.state.clockOptions, id: \.label) { option in
+                ForEach(model.state.clockOptions, id: \.style) { option in
                     Button {
                         model.selectClockStyle(option.style)
                     } label: {
                         HStack {
-                            Text(option.label).foregroundColor(AppColors.onSurface)
+                            Text(option.label.localized).foregroundColor(AppColors.onSurface)
                             Spacer()
                             if option.selected {
                                 Image(systemName: "checkmark").foregroundColor(AppColors.primary)

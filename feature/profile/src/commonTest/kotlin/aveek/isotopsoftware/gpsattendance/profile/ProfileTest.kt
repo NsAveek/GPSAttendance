@@ -5,6 +5,7 @@ import aveek.isotopsoftware.gpsattendance.profile.data.KeyValueClockStyleReposit
 import aveek.isotopsoftware.gpsattendance.profile.data.KeyValueThemeRepository
 import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
+import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileText
 import aveek.isotopsoftware.gpsattendance.profile.presentation.clockOptionsFor
 import aveek.isotopsoftware.gpsattendance.profile.presentation.themeOptionsFor
 import kotlin.test.Test
@@ -44,7 +45,7 @@ class ProfileTest {
     @Test
     fun clockOptionsMarkTheChosenStyle() {
         val options = clockOptionsFor(ClockStyle.ANALOG)
-        assertEquals(listOf("Digital", "Analog"), options.map { it.label })
+        assertEquals(listOf(ProfileText.CLOCK_DIGITAL, ProfileText.CLOCK_ANALOG), options.map { it.label.key })
         assertEquals(listOf(ClockStyle.ANALOG), options.filter { it.selected }.map { it.style })
     }
 }

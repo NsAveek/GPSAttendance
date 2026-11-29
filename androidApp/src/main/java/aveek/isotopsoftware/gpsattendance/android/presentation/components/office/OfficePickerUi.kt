@@ -46,6 +46,14 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerIn
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
 import org.koin.androidx.compose.koinViewModel
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.asString
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.resolve
+import androidx.compose.ui.platform.LocalContext
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceText
+import aveek.isotopsoftware.gpsattendance.core.text.TextArg
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 
 /** Settings › Office. Goes back once the choice is saved. */
 @Composable
@@ -56,12 +64,13 @@ fun OfficePickerRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 OfficePickerEffect.OfficeSaved -> onSaved()
-                is OfficePickerEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                is OfficePickerEffect.ShowMessage -> snackbarHostState.showSnackbar(context.resolve(effect.message))
             }
         }
     }
@@ -87,10 +96,10 @@ fun OfficePickerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Office") },
+                title = { Text(stringResource(R.string.office_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
             )
@@ -112,8 +121,8 @@ fun OfficePickerScreen(
                         .align(Alignment.Center)
                         .padding(32.dp),
                 ) {
-                    Text(errorMessage, style = MaterialTheme.typography.bodyLarge)
-                    Button(onClick = onRetry) { Text("Try again") }
+                    Text(errorMessage.asString(), style = MaterialTheme.typography.bodyLarge)
+                    Button(onClick = onRetry) { Text(stringResource(R.string.common_try_again)) }
                 }
                 else -> LazyColumn(
                     contentPadding = PaddingValues(16.dp),
@@ -122,8 +131,7 @@ fun OfficePickerScreen(
                 ) {
                     item {
                         Text(
-                            "Choose the office you check in at. Its location is saved on this phone and " +
-                                "sent with every check-in.",
+                            stringResource(R.string.office_intro),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -158,7 +166,7 @@ private fun OfficeRow(office: OfficeOptionUi, onSelect: () -> Unit) {
         Column {
             Text(office.name, style = MaterialTheme.typography.bodyLarge)
             Text(
-                office.detail,
+                office.detail.asString(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -174,8 +182,8 @@ private fun OfficePickerPreview() {
             state = OfficePickerState(
                 isLoading = false,
                 offices = listOf(
-                    OfficeOptionUi("hq", "Head Office", "3.1299, 101.6271 · within 100 m", isSelected = true),
-                    OfficeOptionUi("klcc", "KLCC Branch", "3.1579, 101.7116 · within 100 m", isSelected = false),
+                    OfficeOptionUi("hq", "Head Office", previewDetail("3.1299", "101.6271"), isSelected = true),
+                    OfficeOptionUi("klcc", "KLCC Branch", previewDetail("3.1579", "101.7116"), isSelected = false),
                 ),
                 selectedOfficeName = "Head Office",
             ),
@@ -185,3 +193,6 @@ private fun OfficePickerPreview() {
         )
     }
 }
+
+private fun previewDetail(latitude: String, longitude: String) =
+    UiText(AttendanceText.OFFICE_DETAIL, TextArg.Plain(latitude), TextArg.Plain(longitude), TextArg.Number(100))

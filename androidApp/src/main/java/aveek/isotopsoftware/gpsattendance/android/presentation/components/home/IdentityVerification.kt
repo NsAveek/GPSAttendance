@@ -9,6 +9,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.IdentityFailure
+import aveek.isotopsoftware.gpsattendance.android.R
 
 // Fingerprint or face, with the screen-lock PIN/pattern as fallback. This pair is the one
 // combination BiometricPrompt supports on every API level from 24.
@@ -41,8 +42,8 @@ fun FragmentActivity.verifyIdentity(onResult: (IdentityFailure?) -> Unit) {
     )
     prompt.authenticate(
         BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Confirm it's you")
-            .setSubtitle("You're at the office. Confirm your identity to record attendance.")
+            .setTitle(getString(R.string.identity_title))
+            .setSubtitle(getString(R.string.identity_subtitle))
             .setAllowedAuthenticators(AUTHENTICATORS)
             .build()
     )

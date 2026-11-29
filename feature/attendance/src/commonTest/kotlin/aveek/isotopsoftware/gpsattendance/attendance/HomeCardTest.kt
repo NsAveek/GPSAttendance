@@ -15,11 +15,13 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.reducePresence
 import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
-import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceText
+import aveek.isotopsoftware.gpsattendance.core.text.TextArg
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 
 /** The Home card: what it says, whether it glows green, and what its button does. */
 class HomeCardTest {
@@ -32,7 +34,7 @@ class HomeCardTest {
         val state = reducePresence(HomeState(), AppResult.Success(OfficeProximity(office, 40.0, fix)))
 
         assertEquals(PresenceStatus.AT_OFFICE, state.presence)
-        assertEquals("You're at Head Office", state.presenceMessage)
+        assertEquals(UiText(AttendanceText.PRESENCE_AT_OFFICE, TextArg.Plain("Head Office")), state.presenceMessage)
         assertFalse(state.isReadyToCheckIn)
         assertEquals(HomeAction.VERIFY_IDENTITY, state.primaryAction)
     }
@@ -45,7 +47,7 @@ class HomeCardTest {
         assertTrue(state.isReadyToCheckIn)
         assertTrue(state.canCheckIn)
         assertEquals(HomeAction.ATTEND, state.primaryAction)
-        assertEquals("Attend", state.primaryActionLabel)
+        assertEquals(UiText(AttendanceText.ACTION_ATTEND), state.primaryActionLabel)
     }
 
     @Test
@@ -55,7 +57,10 @@ class HomeCardTest {
         val state = reducePresence(verifiedAtOffice, AppResult.Success(OfficeProximity(office, 240.4, fix)))
 
         assertEquals(PresenceStatus.AWAY, state.presence)
-        assertEquals("You're 240 m from Head Office", state.presenceMessage)
+        assertEquals(
+            UiText(AttendanceText.PRESENCE_AWAY, TextArg.Number(240), TextArg.Plain("Head Office")),
+            state.presenceMessage,
+        )
         assertFalse(state.identityVerified)
         assertEquals(HomeAction.CHECK_AGAIN, state.primaryAction)
     }
@@ -74,7 +79,7 @@ class HomeCardTest {
     fun preciseLocationIssueSaysSoOnTheButton() {
         val state = reducePresence(HomeState(), AppResult.Failure(AttendanceError.PreciseLocationRequired))
         assertEquals(LocationIssue.PRECISE_LOCATION, state.locationIssue)
-        assertEquals("Allow precise location", state.primaryActionLabel)
+        assertEquals(UiText(AttendanceText.ACTION_ALLOW_PRECISE_LOCATION), state.primaryActionLabel)
     }
 
     @Test
@@ -117,7 +122,7 @@ class HomeCardTest {
 
     @Test
     fun expiredConfirmationAsksForIdentityAgain() {
-        val effect = checkInEffect(AppResult.Failure(AttendanceError.IdentityNotConfirmed), TimeZone.UTC)
+        val effect = checkInEffect(AppResult.Failure(AttendanceError.IdentityNotConfirmed))
         assertEquals(HomeEffect.RequestIdentityVerification, effect)
     }
 }

@@ -11,12 +11,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import aveek.isotopsoftware.gpsattendance.auth.presentation.AuthText
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 
 class LoginReducerTest {
 
     @Test
     fun typingClearsThePreviousError() {
-        val state = LoginState(errorMessage = "Sign-in failed")
+        val state = LoginState(errorMessage = UiText(AuthText.LOGIN_REJECTED))
         val next = reduceLogin(state, LoginIntent.UsernameChanged("new"))
         assertEquals("new", next.username)
         assertNull(next.errorMessage)
@@ -26,7 +28,7 @@ class LoginReducerTest {
     fun rejectedSignInShowsAnErrorAndStopsLoading() {
         val next = reduceSignInResult(LoginState(isLoading = true), AppResult.Failure(SignInError.Rejected))
         assertFalse(next.isLoading)
-        assertEquals("Sign-in failed. Check your username and password.", next.errorMessage)
+        assertEquals(UiText(AuthText.LOGIN_REJECTED), next.errorMessage)
     }
 
     @Test

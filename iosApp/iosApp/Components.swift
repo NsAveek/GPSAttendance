@@ -25,13 +25,13 @@ struct AttendanceRecordRowView: View {
                 .foregroundColor(AppColors.primary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.dateLabel).font(.body).foregroundColor(AppColors.onSurface)
-                Text("\(record.officeName) · \(record.distanceLabel)")
+                Text(record.dateLabel.localized).font(.body).foregroundColor(AppColors.onSurface)
+                Text("\(record.officeName) · \(record.distanceLabel.localized)")
                     .font(.subheadline)
                     .foregroundColor(AppColors.onSurfaceVariant)
             }
             Spacer()
-            Text(record.timeLabel).font(.headline).foregroundColor(AppColors.onSurface)
+            Text(record.timeLabel.localized).font(.headline).foregroundColor(AppColors.onSurface)
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)

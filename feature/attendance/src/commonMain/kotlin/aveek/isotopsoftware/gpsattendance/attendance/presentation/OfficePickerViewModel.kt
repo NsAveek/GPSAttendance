@@ -7,6 +7,8 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetOfficesUs
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveSelectedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.SelectOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
+import aveek.isotopsoftware.gpsattendance.core.text.TextArg
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +28,7 @@ data class OfficeOptionUi(
     val id: String,
     val name: String,
     /** e.g. "3.1299, 101.6271 · within 100 m" */
-    val detail: String,
+    val detail: UiText,
     val isSelected: Boolean,
 )
 
@@ -35,10 +37,8 @@ data class OfficePickerState(
     val offices: List<OfficeOptionUi> = emptyList(),
     /** Shown on the Settings row; null until the employee chooses. */
     val selectedOfficeName: String? = null,
-    val errorMessage: String? = null,
-) {
-    val selectedOfficeLabel: String get() = selectedOfficeName ?: "Not chosen"
-}
+    val errorMessage: UiText? = null,
+)
 
 sealed interface OfficePickerIntent {
     data class Select(val officeId: String) : OfficePickerIntent
@@ -48,7 +48,7 @@ sealed interface OfficePickerIntent {
 sealed interface OfficePickerEffect {
     /** Saved: the screen goes back to where it was opened from, which shows the new office. */
     data object OfficeSaved : OfficePickerEffect
-    data class ShowMessage(val message: String) : OfficePickerEffect
+    data class ShowMessage(val message: UiText) : OfficePickerEffect
 }
 
 /** Settings › Office: the employee chooses the office they check in at. */
@@ -102,13 +102,13 @@ class OfficePickerViewModel(
                         }
                     }
                     is AppResult.Failure -> mutableState.update {
-                        it.copy(isLoading = false, errorMessage = "Couldn't load the offices.")
+                        it.copy(isLoading = false, errorMessage = UiText(AttendanceText.ERROR_OFFICES_UNAVAILABLE))
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                mutableState.update { it.copy(isLoading = false, errorMessage = "Couldn't load the offices.") }
+                mutableState.update { it.copy(isLoading = false, errorMessage = UiText(AttendanceText.ERROR_OFFICES_UNAVAILABLE)) }
             }
         }
     }
@@ -119,12 +119,12 @@ class OfficePickerViewModel(
             val effect = try {
                 when (selectOffice(office)) {
                     is AppResult.Success -> OfficePickerEffect.OfficeSaved
-                    is AppResult.Failure -> OfficePickerEffect.ShowMessage("Sign in to choose your office.")
+                    is AppResult.Failure -> OfficePickerEffect.ShowMessage(UiText(AttendanceText.OFFICE_SAVE_SIGN_IN))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                OfficePickerEffect.ShowMessage("Couldn't save your office. Please try again.")
+                OfficePickerEffect.ShowMessage(UiText(AttendanceText.OFFICE_SAVE_FAILED))
             }
             effectChannel.send(effect)
         }
@@ -134,7 +134,12 @@ class OfficePickerViewModel(
 internal fun Office.toUi(selectedId: String?) = OfficeOptionUi(
     id = id,
     name = name,
-    detail = "${location.latitude.fixed4()}, ${location.longitude.fixed4()} · within ${radiusMeters.roundToInt()} m",
+    detail = UiText(
+        AttendanceText.OFFICE_DETAIL,
+        TextArg.Plain(location.latitude.fixed4()),
+        TextArg.Plain(location.longitude.fixed4()),
+        TextArg.Number(radiusMeters.roundToInt()),
+    ),
     isSelected = id == selectedId,
 )
 

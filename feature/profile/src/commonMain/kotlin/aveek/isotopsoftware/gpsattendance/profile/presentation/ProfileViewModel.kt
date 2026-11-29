@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import aveek.isotopsoftware.gpsattendance.core.session.ObserveSignedInUserUseCase
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveClockStyleUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveThemeModeUseCase
@@ -18,9 +19,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class ThemeOptionUi(val mode: ThemeMode, val label: String, val selected: Boolean)
+data class ThemeOptionUi(val mode: ThemeMode, val label: UiText, val selected: Boolean)
 
-data class ClockOptionUi(val style: ClockStyle, val label: String, val selected: Boolean)
+data class ClockOptionUi(val style: ClockStyle, val label: UiText, val selected: Boolean)
 
 data class ProfileState(
     val userName: String = "",
@@ -88,9 +89,9 @@ internal fun themeOptionsFor(selected: ThemeMode): List<ThemeOptionUi> = ThemeMo
     ThemeOptionUi(
         mode = mode,
         label = when (mode) {
-            ThemeMode.SYSTEM -> "System default"
-            ThemeMode.LIGHT -> "Light"
-            ThemeMode.DARK -> "Dark"
+            ThemeMode.SYSTEM -> UiText(ProfileText.THEME_SYSTEM)
+            ThemeMode.LIGHT -> UiText(ProfileText.THEME_LIGHT)
+            ThemeMode.DARK -> UiText(ProfileText.THEME_DARK)
         },
         selected = mode == selected,
     )
@@ -100,8 +101,8 @@ internal fun clockOptionsFor(selected: ClockStyle): List<ClockOptionUi> = ClockS
     ClockOptionUi(
         style = style,
         label = when (style) {
-            ClockStyle.DIGITAL -> "Digital"
-            ClockStyle.ANALOG -> "Analog"
+            ClockStyle.DIGITAL -> UiText(ProfileText.CLOCK_DIGITAL)
+            ClockStyle.ANALOG -> UiText(ProfileText.CLOCK_ANALOG)
         },
         selected = style == selected,
     )

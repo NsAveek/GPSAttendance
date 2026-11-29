@@ -6,6 +6,7 @@ import aveek.isotopsoftware.gpsattendance.auth.domain.SignInError
 import aveek.isotopsoftware.gpsattendance.auth.domain.SignInUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,7 @@ data class LoginState(
     val username: String = DEMO_USERNAME,
     val password: String = DEMO_PASSWORD,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
     val canSubmit: Boolean get() = !isLoading && username.isNotBlank() && password.isNotBlank()
 }
@@ -36,7 +37,7 @@ sealed interface LoginIntent {
 }
 
 sealed interface LoginEffect {
-    data class ShowMessage(val message: String) : LoginEffect
+    data class ShowMessage(val message: UiText) : LoginEffect
 }
 
 /**
@@ -59,7 +60,7 @@ class LoginViewModel(private val signIn: SignInUseCase) : ViewModel() {
             LoginIntent.Submit -> submit()
 
             LoginIntent.ForgotPassword -> effectChannel.trySend(
-                LoginEffect.ShowMessage("Password reset isn't available yet. Please contact your administrator.")
+                LoginEffect.ShowMessage(UiText(AuthText.LOGIN_FORGOT_PASSWORD_UNAVAILABLE))
             )
         }
     }
@@ -89,8 +90,8 @@ internal fun reduceSignInResult(
     is AppResult.Failure -> state.copy(
         isLoading = false,
         errorMessage = when (result.error) {
-            SignInError.MissingCredentials -> "Enter your username and password."
-            SignInError.Rejected -> "Sign-in failed. Check your username and password."
+            SignInError.MissingCredentials -> UiText(AuthText.LOGIN_MISSING_CREDENTIALS)
+            SignInError.Rejected -> UiText(AuthText.LOGIN_REJECTED)
         },
     )
 }

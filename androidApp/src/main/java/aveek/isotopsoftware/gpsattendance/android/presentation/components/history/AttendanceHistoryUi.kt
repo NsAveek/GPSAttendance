@@ -27,8 +27,10 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.components.common
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
-import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceRecordUi
 import org.koin.androidx.compose.koinViewModel
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.PreviewAttendanceRecord
 
 @Composable
 fun AttendanceHistoryRoute(
@@ -45,10 +47,10 @@ fun AttendanceHistoryScreen(state: AttendanceHistoryState, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Attendance history") },
+                title = { Text(stringResource(R.string.history_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
             )
@@ -63,7 +65,7 @@ fun AttendanceHistoryScreen(state: AttendanceHistoryState, onBack: () -> Unit) {
                     .padding(32.dp),
             ) {
                 Text(
-                    "No check-ins yet. Tap Attend on Home when you're at the office.",
+                    stringResource(R.string.history_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -90,7 +92,7 @@ private fun AttendanceHistoryScreenPreview() {
     GPSAttendanceTheme(darkTheme = false) {
         AttendanceHistoryScreen(
             state = AttendanceHistoryState(
-                records = listOf(AttendanceRecordUi("1", "Fri, 27 Nov 2026", "In 08:57 · Out 18:04", "Head Office", "18 m from office")),
+                records = listOf(PreviewAttendanceRecord),
             ),
             onBack = {},
         )

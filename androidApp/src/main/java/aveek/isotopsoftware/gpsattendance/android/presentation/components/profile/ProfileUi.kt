@@ -52,6 +52,9 @@ import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileIntent
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileState
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileViewModel
 import org.koin.androidx.compose.koinViewModel
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.asString
 
 /** Connects the Profile screen to its ViewModel. */
 @Composable
@@ -66,7 +69,7 @@ fun ProfileRoute(
     val officeState by officeViewModel.state.collectAsStateWithLifecycle()
     ProfileScreen(
         state = state,
-        officeLabel = officeState.selectedOfficeLabel,
+        officeLabel = officeState.selectedOfficeName ?: stringResource(R.string.office_not_chosen),
         onBack = onBack,
         onOpenOfficePicker = onOpenOfficePicker,
         onSelectTheme = { viewModel.onIntent(ProfileIntent.SelectTheme(it)) },
@@ -92,10 +95,10 @@ fun ProfileScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Profile") },
+                title = { Text(stringResource(R.string.profile_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
             )
@@ -117,12 +120,12 @@ fun ProfileScreen(
                     AccountAvatar(initials = state.initials, size = 88.dp)
                     Text(state.userName, style = MaterialTheme.typography.headlineSmall)
                     Text(state.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("@${state.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.profile_username, state.username), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
                 Text(
-                    "Settings",
+                    stringResource(R.string.profile_settings),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.semantics { heading() },
@@ -134,14 +137,14 @@ fun ProfileScreen(
                         Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Office", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.profile_office), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 officeLabel,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Choose office")
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.office_choose))
                     }
                 }
             }
@@ -149,7 +152,7 @@ fun ProfileScreen(
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.selectableGroup()) {
                         Text(
-                            "Appearance",
+                            stringResource(R.string.profile_appearance),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
                         )
@@ -167,7 +170,7 @@ fun ProfileScreen(
                             ) {
                                 RadioButton(selected = option.selected, onClick = null)
                                 Spacer(Modifier.width(16.dp))
-                                Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                                Text(option.label.asString(), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }
@@ -175,8 +178,8 @@ fun ProfileScreen(
             }
             item {
                 SettingsChoiceCard(
-                    title = "Home clock",
-                    options = state.clockOptions.map { ChoiceOption(it.label, it.selected) { onSelectClockStyle(it.style) } },
+                    title = stringResource(R.string.profile_home_clock),
+                    options = state.clockOptions.map { ChoiceOption(it.label.asString(), it.selected) { onSelectClockStyle(it.style) } },
                 )
             }
             item {
@@ -187,7 +190,7 @@ fun ProfileScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Sign out")
+                    Text(stringResource(R.string.profile_sign_out))
                 }
             }
         }
@@ -196,16 +199,16 @@ fun ProfileScreen(
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("You'll need to sign in again to record attendance.") },
+            title = { Text(stringResource(R.string.profile_sign_out_title)) },
+            text = { Text(stringResource(R.string.profile_sign_out_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
                     onSignOut()
-                }) { Text("Sign out") }
+                }) { Text(stringResource(R.string.profile_sign_out)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }

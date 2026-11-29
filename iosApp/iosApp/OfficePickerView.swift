@@ -12,7 +12,7 @@ struct OfficePickerView: View {
                 ProgressView()
             } else if let error = model.state.errorMessage {
                 VStack(spacing: 12) {
-                    Text(error).foregroundColor(AppColors.onSurface)
+                    Text(error.localized).foregroundColor(AppColors.onSurface)
                     Button("Try again", action: model.retry)
                 }
                 .padding(32)
@@ -26,7 +26,7 @@ struct OfficePickerView: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(office.name).foregroundColor(AppColors.onSurface)
-                                        Text(office.detail).font(.footnote).foregroundColor(AppColors.onSurfaceVariant)
+                                        Text(office.detail.localized).font(.footnote).foregroundColor(AppColors.onSurfaceVariant)
                                     }
                                     Spacer()
                                     if office.isSelected {

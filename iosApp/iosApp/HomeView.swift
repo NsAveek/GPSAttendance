@@ -137,18 +137,18 @@ private struct CheckInCard: View {
             Text(ready ? "Identity confirmed" : "Today")
                 .font(.caption.weight(.semibold))
                 .foregroundColor(ready ? .white : AppColors.onSurfaceVariant)
-            Text(state.checkedInToday ? state.todayStatus : state.presenceMessage)
+            Text((state.checkedInToday ? state.todayStatus : state.presenceMessage).localized)
                 .font(.headline)
                 .foregroundColor(ready ? .white : AppColors.onSurface)
                 .multilineTextAlignment(.center)
-            if !state.checkedInToday && !ready && !state.checkInHint.isEmpty {
-                Text(state.checkInHint)
+            if !state.checkedInToday && !ready, let hint = state.checkInHint {
+                Text(hint.localized)
                     .font(.footnote)
                     .foregroundColor(AppColors.onSurfaceVariant)
                     .multilineTextAlignment(.center)
             }
             PrimaryButton(
-                title: state.primaryActionLabel,
+                title: state.primaryActionLabel.localized,
                 isLoading: state.isBusy,
                 isEnabled: state.primaryActionEnabled,
                 onGreen: ready

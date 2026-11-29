@@ -41,7 +41,7 @@ final class LoginModel: ObservableObject {
         state = viewModel.currentState
         subscriptions.append(viewModel.observeState { [weak self] state in self?.state = state })
         subscriptions.append(viewModel.observeEffects { [weak self] effect in
-            if let effect = effect as? LoginEffectShowMessage { self?.message = effect.message }
+            if let effect = effect as? LoginEffectShowMessage { self?.message = effect.message.localized }
         })
     }
 
@@ -70,7 +70,7 @@ final class HomeModel: ObservableObject {
         subscriptions.append(viewModel.observeState { [weak self] state in self?.state = state })
         subscriptions.append(viewModel.observeEffects { [weak self] effect in
             if let effect = effect as? HomeEffectShowMessage {
-                self?.message = effect.message
+                self?.message = effect.message.localized
             } else if effect is HomeEffectPromptEnableLocationServices {
                 self?.askToEnableLocation = true
             } else if effect is HomeEffectRequestIdentityVerification {
@@ -117,7 +117,7 @@ final class HomeModel: ObservableObject {
         }
         context.evaluatePolicy(
             .deviceOwnerAuthentication,
-            localizedReason: "Confirm it's you to record attendance at the office."
+            localizedReason: String(localized: "Confirm it's you to record attendance at the office.")
         ) { [weak self] success, error in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -195,7 +195,7 @@ final class OfficePickerModel: ObservableObject {
             if effect is OfficePickerEffectOfficeSaved {
                 self?.saved = true
             } else if let effect = effect as? OfficePickerEffectShowMessage {
-                self?.message = effect.message
+                self?.message = effect.message.localized
             }
         })
     }

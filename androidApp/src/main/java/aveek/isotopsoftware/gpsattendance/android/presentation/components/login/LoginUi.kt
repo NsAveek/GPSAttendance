@@ -47,6 +47,11 @@ import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginIntent
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginState
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
 import org.koin.androidx.compose.koinViewModel
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.asString
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.resolve
+import androidx.compose.ui.platform.LocalContext
 
 /** Connects the sign-in screen to its ViewModel. */
 @Composable
@@ -56,10 +61,11 @@ fun LoginRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is LoginEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                is LoginEffect.ShowMessage -> snackbarHostState.showSnackbar(context.resolve(effect.message))
             }
         }
     }
@@ -98,9 +104,9 @@ fun LoginScreen(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(56.dp),
             )
-            Text("GPS Attendance", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Sign in to record your attendance",
+                stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -109,7 +115,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = state.username,
                 onValueChange = { onIntent(LoginIntent.UsernameChanged(it)) },
-                label = { Text("Username") },
+                label = { Text(stringResource(R.string.login_username)) },
                 leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
                 singleLine = true,
                 isError = state.errorMessage != null,
@@ -119,7 +125,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = state.password,
                 onValueChange = { onIntent(LoginIntent.PasswordChanged(it)) },
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.login_password)) },
                 leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
                 singleLine = true,
                 isError = state.errorMessage != null,
@@ -130,7 +136,7 @@ fun LoginScreen(
             )
             state.errorMessage?.let { message ->
                 Text(
-                    message,
+                    message.asString(),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth(),
@@ -139,7 +145,7 @@ fun LoginScreen(
             TextButton(
                 onClick = { onIntent(LoginIntent.ForgotPassword) },
                 modifier = Modifier.align(Alignment.End),
-            ) { Text("Forgot password?") }
+            ) { Text(stringResource(R.string.login_forgot_password)) }
 
             Button(
                 onClick = { onIntent(LoginIntent.Submit) },
@@ -155,17 +161,17 @@ fun LoginScreen(
                         modifier = Modifier.size(20.dp),
                     )
                 } else {
-                    Text("Sign in")
+                    Text(stringResource(R.string.login_sign_in))
                 }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("New user?", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRegisterClick) { Text("Register here") }
+                Text(stringResource(R.string.login_new_user), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRegisterClick) { Text(stringResource(R.string.login_register_here)) }
             }
             Spacer(Modifier.height(24.dp))
             Text(
-                "Powered by Isotop Software Inc.",
+                stringResource(R.string.common_powered_by),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

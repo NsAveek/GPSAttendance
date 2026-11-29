@@ -22,6 +22,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceText
+import aveek.isotopsoftware.gpsattendance.core.text.TextArg
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 
 class HomeReducerTest {
 
@@ -42,7 +45,10 @@ class HomeReducerTest {
 
         assertTrue(state.checkedInToday)
         assertFalse(state.canCheckIn)
-        assertEquals("Checked in at 12:00 · Head Office", state.todayStatus)
+        assertEquals(
+            UiText(AttendanceText.TODAY_CHECKED_IN, TextArg.Time(noonNov29), TextArg.Plain("Head Office")),
+            state.todayStatus,
+        )
     }
 
     @Test
@@ -54,7 +60,7 @@ class HomeReducerTest {
         assertFalse(nextDay.checkedInToday)
         // Attend works again once the employee is at the office and verified
         assertTrue(nextDay.copy(presence = PresenceStatus.AT_OFFICE, identityVerified = true).canCheckIn)
-        assertEquals("You haven't checked in today", nextDay.todayStatus)
+        assertEquals(UiText(AttendanceText.TODAY_NOT_CHECKED_IN), nextDay.todayStatus)
     }
 
     @Test
@@ -64,25 +70,25 @@ class HomeReducerTest {
         val state = reduceHome(HomeState(), user, records, LocalDate.parse("2025-11-29"), office, utc)
 
         assertEquals(5, state.recentRecords.size)
-        assertEquals("Sat, 29 Nov 2025", state.recentRecords.first().dateLabel)
+        assertEquals(UiText(AttendanceText.RECORD_DATE, TextArg.Date(noonNov29)), state.recentRecords.first().dateLabel)
     }
 
     @Test
     fun outsideOfficeMessageGivesTheDistance() {
-        val message = checkInMessage(AppResult.Failure(AttendanceError.OutsideOffice(220.4, 100.0)), utc)
-        assertEquals("You're 220 m from the office. Move within 100 m to check in.", message)
+        val message = checkInMessage(AppResult.Failure(AttendanceError.OutsideOffice(220.4, 100.0)))
+        assertEquals(UiText(AttendanceText.ERROR_OUTSIDE_OFFICE, TextArg.Number(220), TextArg.Number(100)), message)
     }
 
     @Test
     fun locationServicesOffAsksToOpenLocationSettings() {
-        val effect = checkInEffect(AppResult.Failure(AttendanceError.LocationServicesOff), utc)
+        val effect = checkInEffect(AppResult.Failure(AttendanceError.LocationServicesOff))
         assertEquals(HomeEffect.PromptEnableLocationServices, effect)
     }
 
     @Test
     fun otherFailuresShowAMessage() {
-        val effect = checkInEffect(AppResult.Failure(AttendanceError.AlreadyCheckedInToday), utc)
-        assertEquals(HomeEffect.ShowMessage("You've already checked in today."), effect)
+        val effect = checkInEffect(AppResult.Failure(AttendanceError.AlreadyCheckedInToday))
+        assertEquals(HomeEffect.ShowMessage(UiText(AttendanceText.ERROR_ALREADY_CHECKED_IN)), effect)
     }
 
     @Test
@@ -95,7 +101,7 @@ class HomeReducerTest {
         val state = reduceHome(HomeState(), user, listOf(record(noonNov29)), LocalDate.parse("2025-11-29"), office, utc)
 
         assertEquals(HomeAction.CHECK_OUT, state.primaryAction)
-        assertEquals("Check out", state.primaryActionLabel)
+        assertEquals(UiText(AttendanceText.ACTION_CHECK_OUT), state.primaryActionLabel)
         assertTrue(state.primaryActionEnabled)
     }
 
@@ -108,10 +114,16 @@ class HomeReducerTest {
 
         assertTrue(state.checkedOutToday)
         assertEquals(HomeAction.NO_ACTION, state.primaryAction)
-        assertEquals("Done for today", state.primaryActionLabel)
+        assertEquals(UiText(AttendanceText.ACTION_DONE_FOR_TODAY), state.primaryActionLabel)
         assertFalse(state.primaryActionEnabled)
-        assertEquals("Checked in at 12:00 · Checked out at 18:00", state.todayStatus)
-        assertEquals("In 12:00 · Out 18:00", state.recentRecords.first().timeLabel)
+        assertEquals(
+            UiText(AttendanceText.TODAY_CHECKED_OUT, TextArg.Time(noonNov29), TextArg.Time(evening)),
+            state.todayStatus,
+        )
+        assertEquals(
+            UiText(AttendanceText.RECORD_TIME_IN_OUT, TextArg.Time(noonNov29), TextArg.Time(evening)),
+            state.recentRecords.first().timeLabel,
+        )
     }
 
     @Test
@@ -143,23 +155,26 @@ class HomeReducerTest {
 
         assertEquals(PresenceStatus.CHECKING, chosen.presence)
         assertEquals("Head Office", chosen.officeName)
-        assertEquals("Attend unlocks within 100 m of Head Office.", chosen.checkInHint)
+        assertEquals(
+            UiText(AttendanceText.CHECK_IN_HINT, TextArg.Number(100), TextArg.Plain("Head Office")),
+            chosen.checkInHint,
+        )
     }
 
     @Test
     fun checkoutMessages() {
         val evening = noonNov29 + 6 * 60 * 60 * 1000L
         assertEquals(
-            HomeEffect.ShowMessage("Checked out at 18:00"),
-            checkOutEffect(AppResult.Success(record(noonNov29, checkOutAt = evening)), utc),
+            HomeEffect.ShowMessage(UiText(AttendanceText.CHECKED_OUT_AT, TextArg.Time(evening))),
+            checkOutEffect(AppResult.Success(record(noonNov29, checkOutAt = evening))),
         )
         assertEquals(
             HomeEffect.PromptEnableLocationServices,
-            checkOutEffect(AppResult.Failure(AttendanceError.LocationServicesOff), utc),
+            checkOutEffect(AppResult.Failure(AttendanceError.LocationServicesOff)),
         )
         assertEquals(
-            HomeEffect.ShowMessage("Allow location access to check out."),
-            checkOutEffect(AppResult.Failure(AttendanceError.LocationPermissionDenied), utc),
+            HomeEffect.ShowMessage(UiText(AttendanceText.ERROR_PERMISSION_CHECK_OUT)),
+            checkOutEffect(AppResult.Failure(AttendanceError.LocationPermissionDenied)),
         )
     }
 }

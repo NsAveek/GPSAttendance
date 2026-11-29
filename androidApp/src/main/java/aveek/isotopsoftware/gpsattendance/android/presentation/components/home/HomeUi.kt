@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.AccountAvatar
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.AttendanceRecordRow
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.PreviewAttendanceRecord
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceRecordUi
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeAction
@@ -97,6 +98,13 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.PresenceStatus
 import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.asString
+import aveek.isotopsoftware.gpsattendance.android.presentation.text.resolve
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceText
+import aveek.isotopsoftware.gpsattendance.core.text.TextArg
+import aveek.isotopsoftware.gpsattendance.core.text.UiText
 
 private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -145,7 +153,7 @@ fun HomeRoute(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is HomeEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                is HomeEffect.ShowMessage -> snackbarHostState.showSnackbar(context.resolve(effect.message))
                 HomeEffect.PromptEnableLocationServices -> askToEnableLocation = true
                 HomeEffect.RequestIdentityVerification -> startIdentityCheck()
             }
@@ -164,12 +172,10 @@ fun HomeRoute(
             val approximateOnly = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
             scope.launch {
                 val result = snackbarHostState.showSnackbar(
-                    message = if (approximateOnly) {
-                        "Precise location is needed to check in."
-                    } else {
-                        "Location access is needed to check in."
-                    },
-                    actionLabel = "Settings",
+                    message = context.getString(
+                        if (approximateOnly) R.string.home_precise_location_needed else R.string.home_location_needed
+                    ),
+                    actionLabel = context.getString(R.string.common_settings),
                 )
                 if (result == SnackbarResult.ActionPerformed) context.openAppSettings()
             }
@@ -190,15 +196,15 @@ fun HomeRoute(
         // Check-out can't be undone, so a stray tap mustn't end the day
         AlertDialog(
             onDismissRequest = { confirmCheckOut = false },
-            title = { Text("Check out now?") },
-            text = { Text("Your location is recorded with the check-out. You can check in again tomorrow.") },
+            title = { Text(stringResource(R.string.home_check_out_title)) },
+            text = { Text(stringResource(R.string.home_check_out_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmCheckOut = false
                     viewModel.onIntent(HomeIntent.CheckOut)
-                }) { Text("Check out") }
+                }) { Text(stringResource(R.string.home_check_out_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { confirmCheckOut = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmCheckOut = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
@@ -227,10 +233,10 @@ fun HomeRoute(
 private fun TurnOnLocationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Turn on location?") },
-        text = { Text("Attendance needs your device's location. Open Location settings to turn it on?") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Yes") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
+        title = { Text(stringResource(R.string.home_turn_on_location_title)) },
+        text = { Text(stringResource(R.string.home_turn_on_location_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.common_yes)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_not_now)) } },
     )
 }
 
@@ -261,7 +267,7 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text("GPS Attendance") }) },
+        topBar = { CenterAlignedTopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         LazyColumn(
@@ -294,7 +300,7 @@ private fun AccountCard(state: HomeState, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open profile")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.home_open_profile))
         }
     }
 }
@@ -367,22 +373,23 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                 CompositionLocalProvider(LocalContentColor provides contentColor) {
                     CardIcon(state = state, ready = ready)
                     Text(
-                        if (ready) "Identity confirmed" else "Today",
+                        stringResource(if (ready) R.string.home_identity_confirmed else R.string.home_today),
                         style = MaterialTheme.typography.labelLarge,
                         color = if (ready) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         // Announced by TalkBack when it changes to "Identity confirmed"
                         modifier = if (ready) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
                     )
                     Text(
-                        text = if (state.checkedInToday) state.todayStatus else state.presenceMessage,
+                        text = (if (state.checkedInToday) state.todayStatus else state.presenceMessage).asString(),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                         color = contentColor,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    if (!state.checkedInToday && !ready && state.checkInHint.isNotEmpty()) {
+                    val hint = state.checkInHint
+                    if (!state.checkedInToday && !ready && hint != null) {
                         Text(
-                            state.checkInHint,
+                            hint.asString(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -407,7 +414,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                                 modifier = Modifier.size(20.dp),
                             )
                         } else {
-                            Text(state.primaryActionLabel)
+                            Text(state.primaryActionLabel.asString())
                         }
                     }
                 }
@@ -438,17 +445,17 @@ private fun RecentAttendance(records: List<AttendanceRecordUi>, onSeeAll: () -> 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Recent attendance",
+                stringResource(R.string.home_recent_attendance),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
             )
-            TextButton(onClick = onSeeAll) { Text("See all") }
+            TextButton(onClick = onSeeAll) { Text(stringResource(R.string.home_see_all)) }
         }
         if (records.isEmpty()) {
             Text(
-                "No check-ins yet.",
+                stringResource(R.string.home_no_check_ins),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -474,10 +481,10 @@ private fun HomeScreenReadyPreview() {
                 email = "emily.johnson@x.dummyjson.com",
                 initials = "EJ",
                 presence = PresenceStatus.AT_OFFICE,
-                presenceMessage = "You're at Head Office",
+                presenceMessage = UiText(AttendanceText.PRESENCE_AT_OFFICE, TextArg.Plain("Head Office")),
                 identityVerified = true,
                 recentRecords = listOf(
-                    AttendanceRecordUi("1", "Fri, 27 Nov 2026", "In 08:57 · Out 18:04", "Head Office", "18 m from office"),
+                    PreviewAttendanceRecord,
                 ),
             ),
             clockStyle = ClockStyle.DIGITAL,
@@ -498,8 +505,8 @@ private fun HomeScreenAwayPreview() {
                 email = "emily.johnson@x.dummyjson.com",
                 initials = "EJ",
                 presence = PresenceStatus.AWAY,
-                presenceMessage = "You're 240 m from Head Office",
-                checkInHint = "Attend unlocks within 100 m of Head Office.",
+                presenceMessage = UiText(AttendanceText.PRESENCE_AWAY, TextArg.Number(240), TextArg.Plain("Head Office")),
+                checkInHint = UiText(AttendanceText.CHECK_IN_HINT, TextArg.Number(100), TextArg.Plain("Head Office")),
             ),
             clockStyle = ClockStyle.ANALOG,
             onPrimaryAction = {},
@@ -508,3 +515,4 @@ private fun HomeScreenAwayPreview() {
         )
     }
 }
+

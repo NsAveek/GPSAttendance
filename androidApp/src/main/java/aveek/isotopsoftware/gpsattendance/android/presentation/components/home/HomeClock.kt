@@ -29,6 +29,9 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendan
 import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import kotlinx.coroutines.delay
 import java.util.Calendar
+import aveek.isotopsoftware.gpsattendance.android.R
+import androidx.compose.ui.res.stringResource
+import java.util.Locale
 
 /** The current time, updated at the start of every second. */
 @Composable
@@ -51,7 +54,9 @@ fun HomeClock(style: ClockStyle, modifier: Modifier = Modifier) {
     val is24Hour = DateFormat.is24HourFormat(context)
     val time = DateFormat.format(if (is24Hour) "HH:mm" else "h:mm", now).toString()
     val amPm = if (is24Hour) "" else DateFormat.format("a", now).toString()
-    val date = DateFormat.format("EEEE, d MMMM", now).toString()
+    // Weekday, day and month in the order and words of the device's language
+    val date = DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"), now).toString()
+    val description = stringResource(R.string.home_clock_description, "$time $amPm".trim(), date)
 
     OutlinedCard(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -61,7 +66,7 @@ fun HomeClock(style: ClockStyle, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .padding(vertical = 20.dp)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "Time $time $amPm, $date".replace("  ", " ")
+                    contentDescription = description
                 },
         ) {
             when (style) {
