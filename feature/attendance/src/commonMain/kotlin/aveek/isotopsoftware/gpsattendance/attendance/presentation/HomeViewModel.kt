@@ -7,6 +7,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.IDENTITY_CONFIRMATION_VALID_MILLIS
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.isIdentityConfirmationValid
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetAssignedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
@@ -17,6 +18,7 @@ import aveek.isotopsoftware.gpsattendance.core.time.AppClock
 import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
 import aveek.isotopsoftware.gpsattendance.core.time.millisUntilNextLocalMidnight
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -194,6 +196,7 @@ class HomeViewModel(
         when (intent) {
             HomeIntent.ScreenVisible -> {
                 isScreenVisible = true
+                clearStaleIdentity()
                 startPresenceUpdates(showProgress = mutableState.value.presence == PresenceStatus.CHECKING)
             }
             HomeIntent.ScreenHidden -> {
@@ -243,7 +246,10 @@ class HomeViewModel(
         } catch (e: Exception) {
             AppResult.Failure(CheckInError.LocationUnavailable)
         } finally {
-            mutableState.update { it.copy(isRefreshingPresence = false) }
+            // A replaced check must not clear the progress of the check that replaced it
+            if (presenceJob == null || presenceJob === currentCoroutineContext()[Job]) {
+                mutableState.update { it.copy(isRefreshingPresence = false) }
+            }
         }
         val before = mutableState.value.presence
         mutableState.update { reducePresence(it, result) }
@@ -277,14 +283,26 @@ class HomeViewModel(
         message?.let { effectChannel.trySend(HomeEffect.ShowMessage(it)) }
     }
 
+    /** The confirmation timer can run late while the device sleeps; never show a stale "ready" card. */
+    private fun clearStaleIdentity() {
+        val confirmedAt = mutableState.value.identityConfirmedAtMillis ?: return
+        if (!isIdentityConfirmationValid(confirmedAt, clock.nowMillis())) {
+            identityExpiryJob?.cancel()
+            mutableState.update { reduceIdentityCleared(it) }
+        }
+    }
+
     private fun checkIn() {
+        clearStaleIdentity()
         if (!mutableState.value.canCheckIn) return
         mutableState.update { it.copy(isCheckingIn = true) }
         viewModelScope.launch {
             var succeeded = false
+            var identityRejected = false
             val effect = try {
                 val result = checkInUseCase(mutableState.value.identityConfirmedAtMillis)
                 succeeded = result is AppResult.Success
+                identityRejected = result is AppResult.Failure && result.error == CheckInError.IdentityNotConfirmed
                 checkInEffect(result, timeZone)
             } catch (e: CancellationException) {
                 throw e
@@ -297,6 +315,10 @@ class HomeViewModel(
             effectChannel.send(effect)
             if (succeeded) {
                 stopPresenceUpdates()
+                identityExpiryJob?.cancel()
+                mutableState.update { reduceIdentityCleared(it) }
+            } else if (identityRejected) {
+                // Too old a confirmation: drop the green state; the effect above asks again
                 identityExpiryJob?.cancel()
                 mutableState.update { reduceIdentityCleared(it) }
             } else {
@@ -336,12 +358,14 @@ internal fun reduceHome(
 internal fun checkInEffect(
     result: AppResult<AttendanceRecord, CheckInError>,
     timeZone: TimeZone,
-): HomeEffect =
-    if (result is AppResult.Failure && result.error == CheckInError.LocationServicesOff) {
+): HomeEffect = when {
+    result is AppResult.Failure && result.error == CheckInError.LocationServicesOff ->
         HomeEffect.PromptEnableLocationServices
-    } else {
-        HomeEffect.ShowMessage(checkInMessage(result, timeZone))
-    }
+    // The confirmation expired: ask for fingerprint / Face ID again instead of a dead-end message
+    result is AppResult.Failure && result.error == CheckInError.IdentityNotConfirmed ->
+        HomeEffect.RequestIdentityVerification
+    else -> HomeEffect.ShowMessage(checkInMessage(result, timeZone))
+}
 
 internal fun checkInMessage(
     result: AppResult<AttendanceRecord, CheckInError>,
@@ -401,6 +425,7 @@ internal fun reducePresence(
             CheckInError.LocationUnavailable ->
                 LocationIssue.OTHER to "Couldn't get your location. Move near a window or outside."
             CheckInError.NotSignedIn -> LocationIssue.OTHER to "Sign in to record attendance."
+            // Not produced by the proximity check; listed only so the `when` stays exhaustive
             CheckInError.IdentityNotConfirmed -> LocationIssue.OTHER to "Confirm it's you to check in."
             CheckInError.AlreadyCheckedInToday -> LocationIssue.OTHER to "You've already checked in today."
             is CheckInError.OutsideOffice -> LocationIssue.OTHER to

@@ -105,7 +105,7 @@ private val locationPermissions = arrayOf(
 
 // The "ready to check in" card. The fill is dark enough for white text (WCAG AA, 4.5:1);
 // the brighter green is used only for the glowing halo around it.
-private val ReadyGreenTop = Color(0xFF1E8A45)
+private val ReadyGreenTop = Color(0xFF1A7A3D)
 private val ReadyGreenBottom = Color(0xFF145C2E)
 private val ReadyGlow = Color(0xFF2EB85C)
 
@@ -351,7 +351,7 @@ private fun CheckInCard(state: HomeState, onPrimaryAction: (HomeAction) -> Unit)
                         style = MaterialTheme.typography.labelLarge,
                         color = if (ready) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         // Announced by TalkBack when it changes to "Identity confirmed"
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = if (ready) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
                     )
                     Text(
                         text = if (state.checkedInToday) state.todayStatus else state.presenceMessage,
