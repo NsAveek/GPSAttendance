@@ -12,8 +12,12 @@ import platform.CoreLocation.CLLocationManagerDelegateProtocol
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
+import platform.CoreLocation.kCLErrorDomain
+import platform.CoreLocation.kCLErrorLocationUnknown
 import platform.CoreLocation.kCLLocationAccuracyBest
 import platform.Foundation.NSError
+import platform.Foundation.NSRunLoop
+import platform.Foundation.NSRunLoopCommonModes
 import platform.Foundation.NSTimer
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -55,6 +59,12 @@ class IosLocationProvider : LocationProvider {
 /** Fixes older than this are cached positions, not where the device is now. */
 private const val MAX_FIX_AGE_SECONDS = 10.0
 
+/**
+ * A fix at least this accurate ends the request at once. Rougher fresh fixes (Wi-Fi or cell
+ * estimates before GPS settles) are kept, and the best one is reported when the timeout ends.
+ */
+private const val GOOD_ENOUGH_ACCURACY_METERS = 50.0
+
 @OptIn(ExperimentalForeignApi::class)
 private class SingleLocationRequest(
     private val onResult: (AppResult<LocationFix, LocationError>) -> Unit,
@@ -64,6 +74,7 @@ private class SingleLocationRequest(
     private var finished = false
     private var locationRequested = false
     private var timeout: NSTimer? = null
+    private var bestFix: CLLocation? = null
 
     fun start() {
         manager.delegate = this
@@ -83,12 +94,18 @@ private class SingleLocationRequest(
                 if (!locationRequested) {
                     locationRequested = true
                     // Continuous updates rather than requestLocation(), which may hand back a cached
-                    // position: the first fresh fix wins and updates stop in finish()
+                    // position. A fresh, accurate fix ends it early; updates stop in finish()
                     manager.startUpdatingLocation()
-                    timeout = NSTimer.scheduledTimerWithTimeInterval(
+                    val timer = NSTimer.timerWithTimeInterval(
                         LOCATION_TIMEOUT_MILLIS / 1000.0,
                         repeats = false,
-                    ) { _ -> finish(AppResult.Failure(LocationError.Unavailable)) }
+                    ) { _ ->
+                        // Out of time: the best fresh fix so far, however rough, or none
+                        finish(bestFix?.let { AppResult.Success(it.toFix()) } ?: AppResult.Failure(LocationError.Unavailable))
+                    }
+                    // Common modes, so the timeout still fires while the user is scrolling
+                    NSRunLoop.mainRunLoop.addTimer(timer, forMode = NSRunLoopCommonModes)
+                    timeout = timer
                 }
             }
             else -> finish(AppResult.Failure(deniedReason())) // denied or restricted
@@ -107,19 +124,16 @@ private class SingleLocationRequest(
         if (-location.timestamp.timeIntervalSinceNow > MAX_FIX_AGE_SECONDS) return
         // A negative accuracy means CoreLocation marks the coordinate itself as invalid
         if (location.horizontalAccuracy < 0) return
-        val point = location.coordinate.useContents { GeoPoint(latitude, longitude) }
-        finish(
-            AppResult.Success(
-                LocationFix(
-                    point = point,
-                    accuracyMeters = location.horizontalAccuracy,
-                    isSimulated = location.sourceInformation?.isSimulatedBySoftware == true,
-                )
-            )
-        )
+        if (location.horizontalAccuracy <= GOOD_ENOUGH_ACCURACY_METERS) {
+            finish(AppResult.Success(location.toFix()))
+        } else if (bestFix.let { it == null || location.horizontalAccuracy < it.horizontalAccuracy }) {
+            bestFix = location
+        }
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
+        // "Location unknown" is temporary while updating: CoreLocation keeps trying
+        if (didFailWithError.domain == kCLErrorDomain && didFailWithError.code == kCLErrorLocationUnknown) return
         val denied = manager.authorizationStatus != kCLAuthorizationStatusAuthorizedWhenInUse &&
             manager.authorizationStatus != kCLAuthorizationStatusAuthorizedAlways
         finish(AppResult.Failure(if (denied) deniedReason() else LocationError.Unavailable))
@@ -136,9 +150,16 @@ private class SingleLocationRequest(
         onResult(result)
     }
 
+    private fun CLLocation.toFix(): LocationFix = LocationFix(
+        point = coordinate.useContents { GeoPoint(latitude, longitude) },
+        accuracyMeters = horizontalAccuracy,
+        isSimulated = sourceInformation?.isSimulatedBySoftware == true,
+    )
+
     private fun stop() {
         timeout?.invalidate()
         timeout = null
+        bestFix = null
         manager.stopUpdatingLocation()
         manager.delegate = null
     }
