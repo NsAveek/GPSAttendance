@@ -1,207 +1,182 @@
 package aveek.isotopsoftware.gpsattendance.android.presentation.components.login
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Email
-import androidx.compose.material.icons.twotone.Lock
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import aveek.isotopsoftware.gpsattendance.android.R
-import aveek.isotopsoftware.gpsattendance.android.presentation.components.compose.CustomTopAppBar
-import aveek.isotopsoftware.gpsattendance.android.presentation.components.text.TextFields
-import aveek.isotopsoftware.gpsattendance.common.DimensionTokens
-import aveek.isotopsoftware.gpsattendance.data.model.AuthCredentials
-import aveek.isotopsoftware.gpsattendance.domain.actions.AuthEvents
-import aveek.isotopsoftware.gpsattendance.viewmodel.AuthenticationViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
+import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginEffect
+import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginIntent
+import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginState
+import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
 import org.koin.androidx.compose.koinViewModel
 
-@Preview
+/** Connects the sign-in screen to its ViewModel. */
 @Composable
-fun PreviewLoginScreen(){
-    LoginScreen(contentPadding = PaddingValues(24.dp), viewModel = koinViewModel(), onRegistrationTabClick = {})
+fun LoginRoute(
+    onRegisterClick: () -> Unit,
+    viewModel: LoginViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is LoginEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+            }
+        }
+    }
+    LoginScreen(
+        state = state,
+        onIntent = viewModel::onIntent,
+        onRegisterClick = onRegisterClick,
+        snackbarHostState = snackbarHostState,
+    )
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
-    contentPadding: PaddingValues,
-    modifier: Modifier = Modifier,
-    viewModel: AuthenticationViewModel,
-    onRegistrationTabClick : ()-> Unit
+    state: LoginState,
+    onIntent: (LoginIntent) -> Unit,
+    onRegisterClick: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Scaffold(
-        topBar = {
-            CustomTopAppBar(title =  "GPS ATTENDANCE", centerAligned = true)
-        }
-    ) {
-        Box(
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .padding(contentPadding)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .padding(innerPadding)
+                // Avoid counting the bottom inset twice when the keyboard opens
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 32.dp),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.align(Alignment.Center)
+            Spacer(Modifier.height(24.dp))
+            Icon(
+                Icons.Filled.LocationOn,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(56.dp),
+            )
+            Text("GPS Attendance", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Sign in to record your attendance",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = state.username,
+                onValueChange = { onIntent(LoginIntent.UsernameChanged(it)) },
+                label = { Text("Username") },
+                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                singleLine = true,
+                isError = state.errorMessage != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = state.password,
+                onValueChange = { onIntent(LoginIntent.PasswordChanged(it)) },
+                label = { Text("Password") },
+                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                singleLine = true,
+                isError = state.errorMessage != null,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onIntent(LoginIntent.Submit) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            state.errorMessage?.let { message ->
+                Text(
+                    message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            TextButton(
+                onClick = { onIntent(LoginIntent.ForgotPassword) },
+                modifier = Modifier.align(Alignment.End),
+            ) { Text("Forgot password?") }
+
+            Button(
+                onClick = { onIntent(LoginIntent.Submit) },
+                enabled = state.canSubmit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    Text(
-                        text = "Hi, There",
-                        style = MaterialTheme.typography.displayMedium,
-                        modifier = Modifier.padding(top = dimensionResource(id = R.dimen.padding_small))
+                if (state.isLoading) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
                     )
-                }
-                Spacer(modifier = modifier.size(DimensionTokens.dimension16.dp))
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    var emailText by remember {
-                        mutableStateOf("kminchelle")
-                    }
-                    var passwordText by remember {
-                        mutableStateOf("0lelplR")
-                    }
-
-                    TextFields(
-                        value = emailText,
-                        placeholder = { Text("Please type you registered email") },
-                        label = { Text("Email") },
-                        leadingIcon = { Icon(Icons.TwoTone.Email, contentDescription = "Email") },
-                        keyboardOptions =KeyboardOptions( keyboardType = KeyboardType.Email, imeAction = ImeAction.Next ),
-                        supportingTextRequired = true,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.medium)
-                            .fillMaxWidth(),
-                        onValueChanged = {
-                            emailText = it
-                        },
-                        style = null,
-                        visualTransformation = VisualTransformation.None
-                    )
-
-                    Spacer(modifier = modifier.size(DimensionTokens.dimension16.dp))
-
-                    TextFields(
-                        value = passwordText,
-                        placeholder = { Text("Please type your password") },
-                        label = { Text("Password") },
-                        leadingIcon = { Icon(Icons.TwoTone.Lock, contentDescription = "Password") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Send),
-                        supportingTextRequired = true,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.medium)
-                            .fillMaxWidth(),
-                        onValueChanged = {
-                            passwordText = it
-                        },
-                        style = null,
-                        visualTransformation = PasswordVisualTransformation(),
-                    )
-
-                    Spacer(modifier = modifier.size(DimensionTokens.dimension16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                            Checkbox(checked = false, onCheckedChange = {
-
-                            })
-                        }
-                        Spacer(modifier = modifier.size(DimensionTokens.dimension8.dp))
-
-                        Text(text = "Remember for 30 days")
-                    }
-                    Spacer(modifier = modifier.size(DimensionTokens.dimension16.dp))
-
-                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "Forgot Password?",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable {
-                                viewModel.action(events = AuthEvents.forgotPasswordEvent)
-                            })
-                    }
-
-                    Spacer(modifier = modifier.size(DimensionTokens.dimension16.dp))
-
-                    Row {
-                        Button(
-                            onClick = {
-                                viewModel.action(AuthEvents.loginEvent(AuthCredentials(emailText,passwordText)))
-                                      },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(text = "Sign In")
-                        }
-                    }
-
-                    Spacer(modifier = modifier.size(DimensionTokens.dimension16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(text = "New User?")
-                        Spacer(modifier = modifier.size(DimensionTokens.dimension2.dp))
-                        Text(
-                            text = "Register Here",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable {
-                                onRegistrationTabClick.invoke()
-                            })
-                    }
+                } else {
+                    Text("Sign in")
                 }
             }
 
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("New user?", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRegisterClick) { Text("Register here") }
+            }
+            Spacer(Modifier.height(24.dp))
             Text(
-                text = "Powered by Isotop Software Inc.",
-                modifier = Modifier.align(Alignment.BottomCenter)
+                "Powered by Isotop Software Inc.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LoginScreenPreview() {
+    GPSAttendanceTheme(darkTheme = false) {
+        LoginScreen(state = LoginState(), onIntent = {}, onRegisterClick = {})
     }
 }

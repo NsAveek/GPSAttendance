@@ -1,6 +1,8 @@
 package aveek.isotopsoftware.gpsattendance.di
 
 import aveek.isotopsoftware.gpsattendance.api.AuthApi
+import aveek.isotopsoftware.gpsattendance.auth.domain.SignInUseCase
+import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
 import aveek.isotopsoftware.gpsattendance.data.repository.AuthRepoImpl
 import aveek.isotopsoftware.gpsattendance.domain.repository.AuthRepo
 import aveek.isotopsoftware.gpsattendance.domain.usecases.AuthenticationUseCase
@@ -14,4 +16,6 @@ val authModule = module {
     single<AuthRepo> { AuthRepoImpl(get()) }
     factory { AuthenticationUseCase(get()) }
     viewModelOf(::AuthenticationViewModel)
+    factory { SignInUseCase(get(), get()) }
+    viewModelOf(::LoginViewModel)
 }

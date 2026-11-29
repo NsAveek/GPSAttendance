@@ -12,7 +12,7 @@ data class Account(
     @SerialName("lastName")  val lastName: String,
     @SerialName("gender") val gender: String,
     @SerialName("image") val image: String,
-    @SerialName("token") val token: String
+    @SerialName("accessToken") val token: String
 )
 
 @Serializable

@@ -1,159 +1,188 @@
 package aveek.isotopsoftware.gpsattendance.android.presentation.components.profile
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Divider
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import aveek.isotopsoftware.gpsattendance.android.presentation.components.compose.CustomTopAppBar
-import aveek.isotopsoftware.gpsattendance.common.DimensionTokens
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.AccountAvatar
+import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
+import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
+import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileIntent
+import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileState
+import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileViewModel
+import org.koin.androidx.compose.koinViewModel
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
+/** Connects the Profile screen to its ViewModel. */
 @Composable
-fun ProfileScreen( onBackButtonClick: () -> Unit) {
+fun ProfileRoute(
+    onBack: () -> Unit,
+    viewModel: ProfileViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ProfileScreen(
+        state = state,
+        onBack = onBack,
+        onSelectTheme = { viewModel.onIntent(ProfileIntent.SelectTheme(it)) },
+        onSignOut = { viewModel.onIntent(ProfileIntent.SignOut) },
+    )
+}
+
+/** Account details plus Settings (appearance) and sign-out. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(
+    state: ProfileState,
+    onBack: () -> Unit,
+    onSelectTheme: (ThemeMode) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
-            CustomTopAppBar(title =  "Profile", centerAligned = false, navigationIcon = {
-                IconButton(onClick = {
-                    onBackButtonClick.invoke()
-                }) {
-                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
-                }
-            })
-    }
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(it)
-                .fillMaxSize()
-        ) {
-            val contentPadding = DimensionTokens.dimension16.dp
-            Column(
-                modifier = Modifier
-                    .padding(start = contentPadding, end = contentPadding)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(modifier = Modifier) {
-                        Image(
-                            imageVector = Icons.Default.Person,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(DimensionTokens.dimension72.dp)
-                                .clip(CircleShape)
-                                .border(DimensionTokens.dimension2.dp, Color.Gray, CircleShape),
-                            contentDescription = ""
-                        )
-
-                        val iconSize = 24.dp
-                        val offsetInPx = LocalDensity.current.run { (iconSize / 2).roundToPx() }
-
-                        IconButton(onClick = {},
-                            modifier = Modifier
-                                .offset {
-                                    IntOffset(-offsetInPx, offsetInPx - 20)
-                                }
-                                .clip(CircleShape)
-                                .background(Color.Transparent)
-                                .size(20.dp)
-                                .align(Alignment.BottomEnd)) {
-
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
+            TopAppBar(
+                title = { Text("Profile") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    Spacer(modifier = Modifier.size(DimensionTokens.dimension8.dp))
-                    Text(text = "Hello, There!", style = MaterialTheme.typography.displayMedium)
-                }
-
-                Spacer(modifier = Modifier.size(DimensionTokens.dimension32.dp))
-                Row(
+                },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            item {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = "Personal Data")
-                    Icon(imageVector = Icons.Default.KeyboardArrowRight, contentDescription = "")
-                }
-                Spacer(modifier = Modifier.size(DimensionTokens.dimension16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "Settings")
-                    Icon(imageVector = Icons.Default.KeyboardArrowRight, contentDescription = "")
-                }
-                Spacer(modifier = Modifier.size(DimensionTokens.dimension16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "FAQ")
-                    Icon(imageVector = Icons.Default.KeyboardArrowRight, contentDescription = "")
-                }
-
-                Spacer(modifier = Modifier.size(DimensionTokens.dimension32.dp))
-                Divider(color = MaterialTheme.colorScheme.primary, thickness = 1.dp)
-                Spacer(modifier = Modifier.size(DimensionTokens.dimension32.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "Dashboard")
-                    Icon(imageVector = Icons.Default.KeyboardArrowRight, contentDescription = "")
-                }
-                Spacer(modifier = Modifier.size(DimensionTokens.dimension16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = "About")
-                    Icon(imageVector = Icons.Default.KeyboardArrowRight, contentDescription = "")
+                    AccountAvatar(initials = state.initials, size = 88.dp)
+                    Text(state.userName, style = MaterialTheme.typography.headlineSmall)
+                    Text(state.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("@${state.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-
-            Text(
-                text = "Powered by Isotop Software Inc.", modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = contentPadding)
-            )
+            item {
+                Text(
+                    "Settings",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            item {
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.selectableGroup()) {
+                        Text(
+                            "Appearance",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
+                        )
+                        state.themeOptions.forEach { option ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = option.selected,
+                                        onClick = { onSelectTheme(option.mode) },
+                                        role = Role.RadioButton,
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                RadioButton(selected = option.selected, onClick = null)
+                                Spacer(Modifier.width(16.dp))
+                                Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedButton(
+                    onClick = { confirmSignOut = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sign out")
+                }
+            }
         }
+    }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out?") },
+            text = { Text("You'll need to sign in again to record attendance.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    onSignOut()
+                }) { Text("Sign out") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProfileScreenPreview() {
+    GPSAttendanceTheme(darkTheme = true) {
+        ProfileScreen(
+            state = ProfileState(userName = "Emily Johnson", email = "emily.johnson@x.dummyjson.com", username = "emilys", initials = "EJ"),
+            onBack = {},
+            onSelectTheme = {},
+            onSignOut = {},
+        )
     }
 }

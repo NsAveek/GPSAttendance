@@ -1,0 +1,103 @@
+package aveek.isotopsoftware.gpsattendance.attendance
+
+import aveek.isotopsoftware.gpsattendance.attendance.data.InMemoryAttendanceRepository
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.GeoPoint
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.LocationError
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
+import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.LocationProvider
+import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
+import aveek.isotopsoftware.gpsattendance.core.result.AppResult
+import aveek.isotopsoftware.gpsattendance.core.session.InMemorySessionStore
+import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
+import aveek.isotopsoftware.gpsattendance.core.time.AppClock
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class CheckInUseCaseTest {
+
+    private val office = Office("hq", "Head Office", GeoPoint(3.0, 101.0), radiusMeters = 100.0)
+    private val user = SignedInUser("7", "emp", "Employee Seven", "emp@example.com", null)
+    private val noon = 1_764_417_600_000L // 2025-11-29 12:00 UTC
+
+    private val session = InMemorySessionStore()
+    private val records = InMemoryAttendanceRepository()
+    private var location: AppResult<GeoPoint, LocationError> = AppResult.Success(office.location)
+    private var now = noon
+
+    private val checkIn = CheckInUseCase(
+        sessionStore = session,
+        officeRepository = object : OfficeRepository {
+            override suspend fun assignedOffice(userId: String) = office
+        },
+        locationProvider = object : LocationProvider {
+            override suspend fun currentLocation() = location
+        },
+        attendanceRepository = records,
+        clock = AppClock { now },
+        timeZone = TimeZone.UTC,
+    )
+
+    @Test
+    fun recordsAttendanceInsideTheRadius() = runTest {
+        session.signIn(user)
+        location = AppResult.Success(GeoPoint(3.0005, 101.0)) // about 56 m away
+
+        val result = checkIn()
+
+        assertIs<AppResult.Success<*>>(result)
+        assertEquals(1, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun rejectsCheckInFromOutsideTheRadius() = runTest {
+        session.signIn(user)
+        location = AppResult.Success(GeoPoint(3.002, 101.0)) // about 222 m away
+
+        val result = checkIn()
+
+        val failure = assertIs<AppResult.Failure<*>>(result)
+        assertIs<CheckInError.OutsideOffice>(failure.error)
+        assertEquals(0, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun onlyASignedInEmployeeCanCheckIn() = runTest {
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.NotSignedIn, failure.error)
+    }
+
+    @Test
+    fun allowsOneCheckInPerDay() = runTest {
+        session.signIn(user)
+        checkIn()
+        now = noon + 60 * 60 * 1000 // an hour later, same day
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.AlreadyCheckedInToday, failure.error)
+    }
+
+    @Test
+    fun allowsCheckInAgainTheNextDay() = runTest {
+        session.signIn(user)
+        checkIn()
+        now = noon + 24 * 60 * 60 * 1000
+
+        assertIs<AppResult.Success<*>>(checkIn())
+        assertEquals(2, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun locationPermissionDeniedIsReported() = runTest {
+        session.signIn(user)
+        location = AppResult.Failure(LocationError.PermissionDenied)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.LocationPermissionDenied, failure.error)
+    }
+}

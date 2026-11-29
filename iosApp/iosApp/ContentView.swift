@@ -1,15 +1,61 @@
 import SwiftUI
 import shared
 
-struct ContentView: View {
-	var body: some View {
-		// Placeholder until the SwiftUI screens are built on the shared MVI ViewModels (Phase 6)
-		Text("GPS Attendance")
-	}
+enum SignedOutRoute: Hashable {
+    case registration
 }
 
-struct ContentView_Previews: PreviewProvider {
-	static var previews: some View {
-		ContentView()
-	}
+enum SignedInRoute: Hashable {
+    case profile
+    case history
+}
+
+/// App root: applies the chosen theme and shows the signed-out or signed-in stack, decided by
+/// the shared session. Signing in or out swaps the whole stack, as on Android.
+struct RootView: View {
+    @StateObject private var app = AppModel()
+
+    var body: some View {
+        Group {
+            if app.state.isSignedIn {
+                SignedInRoot()
+            } else {
+                SignedOutRoot()
+            }
+        }
+        .tint(AppColors.primary)
+        .preferredColorScheme(app.colorScheme)
+    }
+}
+
+private struct SignedOutRoot: View {
+    var body: some View {
+        NavigationStack {
+            LoginView()
+                .navigationDestination(for: SignedOutRoute.self) { route in
+                    switch route {
+                    case .registration: RegistrationView()
+                    }
+                }
+        }
+    }
+}
+
+private struct SignedInRoot: View {
+    @State private var path: [SignedInRoute] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            HomeView(
+                onOpenProfile: { path.append(.profile) },
+                onOpenHistory: { path.append(.history) }
+            )
+            .navigationDestination(for: SignedInRoute.self) { route in
+                switch route {
+                case .profile: ProfileView()
+                case .history: HistoryView()
+                }
+            }
+        }
+    }
 }
