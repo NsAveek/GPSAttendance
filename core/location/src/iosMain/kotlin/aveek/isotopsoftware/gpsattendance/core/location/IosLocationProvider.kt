@@ -52,6 +52,9 @@ class IosLocationProvider : LocationProvider {
         }
 }
 
+/** Fixes older than this are cached positions, not where the device is now. */
+private const val MAX_FIX_AGE_SECONDS = 10.0
+
 @OptIn(ExperimentalForeignApi::class)
 private class SingleLocationRequest(
     private val onResult: (AppResult<LocationFix, LocationError>) -> Unit,
@@ -79,7 +82,9 @@ private class SingleLocationRequest(
             kCLAuthorizationStatusAuthorizedWhenInUse, kCLAuthorizationStatusAuthorizedAlways -> {
                 if (!locationRequested) {
                     locationRequested = true
-                    manager.requestLocation()
+                    // Continuous updates rather than requestLocation(), which may hand back a cached
+                    // position: the first fresh fix wins and updates stop in finish()
+                    manager.startUpdatingLocation()
                     timeout = NSTimer.scheduledTimerWithTimeInterval(
                         LOCATION_TIMEOUT_MILLIS / 1000.0,
                         repeats = false,
@@ -96,10 +101,12 @@ private class SingleLocationRequest(
     }
 
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
-        val location = didUpdateLocations.lastOrNull() as? CLLocation
-            ?: return finish(AppResult.Failure(LocationError.Unavailable))
+        val location = didUpdateLocations.lastOrNull() as? CLLocation ?: return
+        // CoreLocation often starts with the last known (cached) position, which may be from
+        // somewhere else; wait for a fresh fix. The timeout still applies.
+        if (-location.timestamp.timeIntervalSinceNow > MAX_FIX_AGE_SECONDS) return
         // A negative accuracy means CoreLocation marks the coordinate itself as invalid
-        if (location.horizontalAccuracy < 0) return finish(AppResult.Failure(LocationError.Unavailable))
+        if (location.horizontalAccuracy < 0) return
         val point = location.coordinate.useContents { GeoPoint(latitude, longitude) }
         finish(
             AppResult.Success(

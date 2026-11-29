@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Simulated location for testing check-in: Xcode › Debug › Simulate Location › Head Office.
+     Keep in step with the Head Office in OfficeConfig (FakeAttendanceBackend.kt). -->
+<gpx version="1.1" creator="Xcode">
+    <wpt lat="3.1299" lon="101.6271">
+        <name>Head Office</name>
+    </wpt>
+</gpx>

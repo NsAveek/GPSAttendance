@@ -39,6 +39,7 @@
 
     /* Begin PBXFileReference section */
 		03EB548C97853B1FB5166460 /* HomeClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeClockView.swift; sourceTree = "<group>"; };
+		5A1C0FFEE0A1B2C3D4E5F608 /* Head Office.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "Head Office.gpx"; sourceTree = "<group>"; };
 		5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UiTextLocalization.swift; sourceTree = "<group>"; };
 		5A1C0FFEE0A1B2C3D4E5F607 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		5A1C0FFEE0A1B2C3D4E5F602 /* OfficePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfficePickerView.swift; sourceTree = "<group>"; };
@@ -101,6 +102,7 @@
     				7555FF8C242A565B00829871 /* Info.plist */,
     				2152FB032600AC8F00CF470E /* iOSApp.swift */,
 				03EB548C97853B1FB5166460 /* HomeClockView.swift */,
+				5A1C0FFEE0A1B2C3D4E5F608 /* Head Office.gpx */,
 				5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */,
 				5A1C0FFEE0A1B2C3D4E5F606 /* Localizable.strings */,
 				5A1C0FFEE0A1B2C3D4E5F602 /* OfficePickerView.swift */,
