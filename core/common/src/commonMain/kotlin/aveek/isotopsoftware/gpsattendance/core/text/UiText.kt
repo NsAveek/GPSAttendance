@@ -21,6 +21,6 @@ sealed interface TextArg {
  * which values, and each platform reads it from its own string resources. This keeps every
  * user-facing string in strings.xml / Localizable.strings, ready for translation.
  */
-data class UiText(val key: TextKey, val args: List<TextArg> = emptyList()) {
+data class UiText(val key: TextKey, val args: List<TextArg>) {
     constructor(key: TextKey, vararg args: TextArg) : this(key, args.toList())
 }

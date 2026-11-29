@@ -33,7 +33,7 @@ fun AttendanceRecordRow(record: AttendanceRecordUi, modifier: Modifier = Modifie
     )
 }
 
-private const val PREVIEW_CHECK_IN_MILLIS = 1_795_765_020_000L // 27 Nov 2026, 08:57 (UTC+8)
+private const val PREVIEW_CHECK_IN_MILLIS = 1_795_741_020_000L // 27 Nov 2026, 08:57 (UTC+8)
 
 /** Sample row for Compose previews. */
 internal val PreviewAttendanceRecord = AttendanceRecordUi(
