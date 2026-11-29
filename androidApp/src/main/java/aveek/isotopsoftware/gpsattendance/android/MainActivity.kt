@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,11 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.compose.CustomTopAppBar
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.home.HomeScreen
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.LoginScreen
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.RegistrationScreen
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.profile.ProfileScreen
@@ -85,6 +88,17 @@ class MainActivity : ComponentActivity() {
                     startDestination = Screens.LoginScreen.route
                 ) {
                     composable(Screens.LoginScreen.route) {
+                        val authState by viewModel.authenticationState.collectAsStateWithLifecycle()
+                        // On a successful sign-in, go to Home and drop Login from the back stack,
+                        // so Back from Home leaves the app instead of returning to the login form
+                        LaunchedEffect(authState) {
+                            if (authState is AuthenticationState.Success<*>) {
+                                navController.navigate(Screens.HomeScreen.route) {
+                                    popUpTo(Screens.LoginScreen.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
                         LoginScreen(
                             contentPadding = PaddingValues(DimensionTokens.dimension40.dp),
                             viewModel = viewModel,
@@ -104,6 +118,13 @@ class MainActivity : ComponentActivity() {
                                     launchSingleTop = true
                                 }
                             }
+                        )
+                    }
+                    composable(Screens.HomeScreen.route) {
+                        val authState by viewModel.authenticationState.collectAsStateWithLifecycle()
+                        HomeScreen(
+                            contentPadding = PaddingValues(DimensionTokens.dimension40.dp),
+                            userEmail = (authState as? AuthenticationState.Success<*>)?.account?.toString()
                         )
                     }
                     composable(Screens.ProfileScreen.route) {
