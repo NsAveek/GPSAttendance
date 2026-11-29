@@ -217,6 +217,9 @@ class HomeViewModel(
      */
     private fun startPresenceUpdates(showProgress: Boolean) {
         presenceJob?.cancel()
+        // Cleared before launching: on Main.immediate the new job starts running before it is
+        // assigned, and must not mistake itself for a replaced job
+        presenceJob = null
         if (!isScreenVisible) return
         presenceJob = viewModelScope.launch {
             var firstCheck = true
@@ -283,17 +286,26 @@ class HomeViewModel(
         message?.let { effectChannel.trySend(HomeEffect.ShowMessage(it)) }
     }
 
-    /** The confirmation timer can run late while the device sleeps; never show a stale "ready" card. */
-    private fun clearStaleIdentity() {
-        val confirmedAt = mutableState.value.identityConfirmedAtMillis ?: return
-        if (!isIdentityConfirmationValid(confirmedAt, clock.nowMillis())) {
-            identityExpiryJob?.cancel()
-            mutableState.update { reduceIdentityCleared(it) }
-        }
+    /**
+     * The confirmation timer can run late while the device sleeps; never show a stale "ready" card.
+     * @return true when a stale confirmation was cleared
+     */
+    private fun clearStaleIdentity(): Boolean {
+        val confirmedAt = mutableState.value.identityConfirmedAtMillis ?: return false
+        if (isIdentityConfirmationValid(confirmedAt, clock.nowMillis())) return false
+        identityExpiryJob?.cancel()
+        mutableState.update { reduceIdentityCleared(it) }
+        return true
     }
 
     private fun checkIn() {
-        clearStaleIdentity()
+        if (clearStaleIdentity()) {
+            // Tapped Attend with an expired confirmation: ask again straight away
+            if (mutableState.value.presence == PresenceStatus.AT_OFFICE) {
+                effectChannel.trySend(HomeEffect.RequestIdentityVerification)
+            }
+            return
+        }
         if (!mutableState.value.canCheckIn) return
         mutableState.update { it.copy(isCheckingIn = true) }
         viewModelScope.launch {
@@ -312,16 +324,17 @@ class HomeViewModel(
             } finally {
                 mutableState.update { it.copy(isCheckingIn = false) }
             }
+            if (identityRejected) {
+                // Too old a confirmation: drop the green state before asking again
+                identityExpiryJob?.cancel()
+                mutableState.update { reduceIdentityCleared(it) }
+            }
             effectChannel.send(effect)
             if (succeeded) {
                 stopPresenceUpdates()
                 identityExpiryJob?.cancel()
                 mutableState.update { reduceIdentityCleared(it) }
-            } else if (identityRejected) {
-                // Too old a confirmation: drop the green state; the effect above asks again
-                identityExpiryJob?.cancel()
-                mutableState.update { reduceIdentityCleared(it) }
-            } else {
+            } else if (!identityRejected) {
                 // The location may have changed; show the latest on the card (if Home is still shown)
                 startPresenceUpdates(showProgress = false)
             }

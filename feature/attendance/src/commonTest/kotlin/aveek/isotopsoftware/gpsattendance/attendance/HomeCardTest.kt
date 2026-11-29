@@ -8,13 +8,13 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reduceIdentityCleared
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reduceIdentityConfirmed
-import kotlinx.datetime.TimeZone
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.LocationIssue
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.PresenceStatus
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reducePresence
 import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
