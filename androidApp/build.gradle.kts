@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
     alias(libs.plugins.composeCompiler)
+    // Type-safe navigation routes
+    alias(libs.plugins.kotlinSerialization)
 }
 
 android {
@@ -33,6 +35,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // kotlinx-datetime uses java.time, which needs desugaring below API 26 (minSdk is 24)
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
@@ -45,6 +49,8 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Koin
     implementation(libs.koin.android)
