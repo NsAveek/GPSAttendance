@@ -20,6 +20,7 @@ import platform.Foundation.NSError
 import platform.Foundation.NSRunLoop
 import platform.Foundation.NSRunLoopCommonModes
 import platform.Foundation.NSTimer
+import platform.Foundation.timeIntervalSinceNow
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.NSObject
