@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
-    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -22,32 +21,23 @@ kotlin {
     ).forEach {
         it.binaries.framework {
             baseName = "shared"
+            // Swift sees the feature and common types directly from the umbrella framework
+            export(project(":core:common"))
+            export(project(":feature:auth"))
         }
     }
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.client.logging)
-            implementation(libs.ktor.serialization.kotlinx.json)
-            implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.kotlinx.serialization.json)
-
-            api(libs.lifecycle.viewmodel)
+            // Umbrella module: aggregates the features for Android and the iOS framework
+            api(project(":core:common"))
+            api(project(":feature:auth"))
+            implementation(project(":core:network"))
             api(libs.koin.core)
-            api(libs.koin.core.viewmodel)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.koin.test)
-        }
-        androidMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
-            implementation(libs.koin.android)
-        }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
         }
     }
 }
