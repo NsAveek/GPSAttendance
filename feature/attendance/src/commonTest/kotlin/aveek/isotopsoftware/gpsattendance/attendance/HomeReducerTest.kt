@@ -4,6 +4,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceReco
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.PresenceStatus
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInMessage
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reduceHome
@@ -42,7 +43,8 @@ class HomeReducerTest {
         val nextDay = reduceHome(yesterday, user, listOf(record(noonNov29)), LocalDate.parse("2025-11-30"), utc)
 
         assertFalse(nextDay.checkedInToday)
-        assertTrue(nextDay.canCheckIn)
+        // Attend works again once the employee is at the office and verified
+        assertTrue(nextDay.copy(presence = PresenceStatus.AT_OFFICE, identityVerified = true).canCheckIn)
         assertEquals("You haven't checked in today", nextDay.todayStatus)
     }
 

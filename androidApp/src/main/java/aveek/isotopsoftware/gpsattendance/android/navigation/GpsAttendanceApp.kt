@@ -18,6 +18,7 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.login.RegistrationScreen
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.profile.ProfileRoute
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
+import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
 import aveek.isotopsoftware.gpsattendance.profile.presentation.AppViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -38,7 +39,7 @@ fun GpsAttendanceApp(appViewModel: AppViewModel = koinViewModel()) {
 
     GPSAttendanceTheme(darkTheme = darkTheme) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            if (appState.isSignedIn) SignedInNavHost() else SignedOutNavHost()
+            if (appState.isSignedIn) SignedInNavHost(appState.clockStyle) else SignedOutNavHost()
         }
     }
 }
@@ -64,11 +65,12 @@ private fun SignedOutNavHost() {
 
 /** Screens get plain callbacks, never the NavController; dropUnlessResumed ignores double taps. */
 @Composable
-private fun SignedInNavHost() {
+private fun SignedInNavHost(clockStyle: ClockStyle) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = AppDestination.Home) {
         composable<AppDestination.Home> {
             HomeRoute(
+                clockStyle = clockStyle,
                 onOpenProfile = dropUnlessResumed { navController.navigate(AppDestination.Profile) },
                 onOpenHistory = dropUnlessResumed { navController.navigate(AppDestination.History) },
             )

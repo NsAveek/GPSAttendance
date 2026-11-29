@@ -1,3 +1,5 @@
+import CoreLocation
+import LocalAuthentication
 import SwiftUI
 import shared
 
@@ -71,11 +73,60 @@ final class HomeModel: ObservableObject {
                 self?.message = effect.message
             } else if effect is HomeEffectPromptEnableLocationServices {
                 self?.askToEnableLocation = true
+            } else if effect is HomeEffectRequestIdentityVerification {
+                self?.verifyIdentity()
             }
         })
     }
 
-    func checkIn() { viewModel.onIntent(intent: HomeIntentCheckIn.shared) }
+    /// Home is on screen: check the location (and keep checking while on the way in).
+    func screenVisible() { viewModel.onIntent(intent: HomeIntentScreenVisible.shared) }
+    func screenHidden() { viewModel.onIntent(intent: HomeIntentScreenHidden.shared) }
+
+    /// Carries out the card's button, as decided by the shared state.
+    func perform(_ action: HomeAction) {
+        if action == HomeAction.attend {
+            viewModel.onIntent(intent: HomeIntentCheckIn.shared)
+        } else if action == HomeAction.verifyIdentity {
+            viewModel.onIntent(intent: HomeIntentVerifyIdentity.shared)
+        } else if action == HomeAction.checkAgain {
+            viewModel.onIntent(intent: HomeIntentRefreshPresence.shared)
+        } else if action == HomeAction.allowLocation {
+            // Not asked yet: checking again shows iOS's prompt. Already answered: only Settings can change it.
+            if CLLocationManager().authorizationStatus == .notDetermined {
+                viewModel.onIntent(intent: HomeIntentRefreshPresence.shared)
+            } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        } else if action == HomeAction.turnOnLocation {
+            askToEnableLocation = true
+        }
+    }
+
+    /// Face ID / Touch ID, with the device passcode as fallback.
+    private func verifyIdentity() {
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            viewModel.onIntent(intent: HomeIntentIdentityNotVerified(reason: .unavailable))
+            return
+        }
+        context.evaluatePolicy(
+            .deviceOwnerAuthentication,
+            localizedReason: "Confirm it's you to record attendance at the office."
+        ) { [weak self] success, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if success {
+                    self.viewModel.onIntent(intent: HomeIntentIdentityVerified.shared)
+                } else {
+                    let code = (error as? LAError)?.code
+                    let cancelled = code == .userCancel || code == .systemCancel || code == .appCancel
+                    self.viewModel.onIntent(intent: HomeIntentIdentityNotVerified(reason: cancelled ? .cancelled : .failed))
+                }
+            }
+        }
+    }
 
     deinit {
         subscriptions.forEach { $0.cancel() }
@@ -114,6 +165,7 @@ final class ProfileModel: ObservableObject {
     }
 
     func selectTheme(_ mode: ThemeMode) { viewModel.onIntent(intent: ProfileIntentSelectTheme(mode: mode)) }
+    func selectClockStyle(_ style: ClockStyle) { viewModel.onIntent(intent: ProfileIntentSelectClockStyle(style: style)) }
     func signOut() { viewModel.onIntent(intent: ProfileIntentSignOut.shared) }
 
     deinit {

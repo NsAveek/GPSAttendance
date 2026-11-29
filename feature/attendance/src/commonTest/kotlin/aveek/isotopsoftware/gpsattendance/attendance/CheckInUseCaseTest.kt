@@ -9,6 +9,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
 import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.InMemorySessionStore
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
@@ -34,7 +35,7 @@ class CheckInUseCaseTest {
     private fun fixAt(point: GeoPoint, accuracy: Double? = 10.0, simulated: Boolean = false) =
         AppResult.Success(LocationFix(point, accuracy, simulated))
 
-    private val checkIn = CheckInUseCase(
+    private val checkProximity = CheckOfficeProximityUseCase(
         sessionStore = session,
         officeRepository = object : OfficeRepository {
             override suspend fun assignedOffice(userId: String) = office
@@ -42,7 +43,12 @@ class CheckInUseCaseTest {
         locationProvider = object : LocationProvider {
             override suspend fun currentLocation() = location
         },
+    )
+
+    private val checkIn = CheckInUseCase(
+        sessionStore = session,
         attendanceRepository = records,
+        checkOfficeProximity = checkProximity,
         clock = AppClock { now },
         timeZone = TimeZone.UTC,
     )
@@ -184,5 +190,16 @@ class CheckInUseCaseTest {
 
         val failure = assertIs<AppResult.Failure<*>>(checkIn())
         assertEquals(CheckInError.LocationPermissionDenied, failure.error)
+    }
+
+    @Test
+    fun proximityReportsTheDistanceWithoutRecording() = runTest {
+        session.signIn(user)
+        location = fixAt(GeoPoint(3.002, 101.0)) // about 222 m away
+
+        val proximity = assertIs<AppResult.Success<*>>(checkProximity()).value
+            as aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
+        assertEquals(false, proximity.isWithinRadius)
+        assertEquals(0, records.records(user.id).first().size)
     }
 }

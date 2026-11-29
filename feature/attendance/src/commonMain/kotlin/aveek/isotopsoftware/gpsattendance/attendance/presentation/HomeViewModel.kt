@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceRecord
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.OfficeProximity
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetAssignedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
@@ -13,6 +15,7 @@ import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
 import aveek.isotopsoftware.gpsattendance.core.time.AppClock
 import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
 import aveek.isotopsoftware.gpsattendance.core.time.millisUntilNextLocalMidnight
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +38,24 @@ private const val RECENT_RECORD_COUNT = 5
 // Re-read the date at least this often: timers can run late while the device sleeps
 private const val MAX_DATE_CHECK_INTERVAL_MILLIS = 60_000L
 
+/** While Home is visible, re-check the location this often so the card lights up on arrival. */
+private const val PRESENCE_POLL_INTERVAL_MILLIS = 30_000L
+
+/** A successful fingerprint / Face ID check unlocks Attend for this long. */
+private const val IDENTITY_VALID_MILLIS = 2 * 60_000L
+
+/** Where the employee is, as last checked while Home was visible. */
+enum class PresenceStatus { CHECKING, AT_OFFICE, AWAY, LOCATION_PROBLEM }
+
+/** Why the location couldn't be used; decides which fix the card offers. */
+enum class LocationIssue { PERMISSION, PRECISE_LOCATION, SERVICES_OFF, OTHER }
+
+/** What the card's button does right now. Each platform carries it out. */
+enum class HomeAction { ATTEND, VERIFY_IDENTITY, CHECK_AGAIN, ALLOW_LOCATION, TURN_ON_LOCATION, NO_ACTION }
+
+/** How a fingerprint / Face ID / screen-lock check ended without success. */
+enum class IdentityFailure { CANCELLED, UNAVAILABLE, FAILED }
+
 data class HomeState(
     val userName: String = "",
     val email: String = "",
@@ -45,11 +66,57 @@ data class HomeState(
     val checkInHint: String = "",
     val isCheckingIn: Boolean = false,
     val recentRecords: List<AttendanceRecordUi> = emptyList(),
+    val presence: PresenceStatus = PresenceStatus.CHECKING,
+    val presenceMessage: String = "Checking your location…",
+    val locationIssue: LocationIssue? = null,
+    val isRefreshingPresence: Boolean = false,
+    val identityVerified: Boolean = false,
 ) {
-    val canCheckIn: Boolean get() = !isCheckingIn && !checkedInToday
+    /** At the office with identity confirmed: the card glows green and Attend is enabled. */
+    val isReadyToCheckIn: Boolean
+        get() = !checkedInToday && presence == PresenceStatus.AT_OFFICE && identityVerified
+
+    val canCheckIn: Boolean get() = isReadyToCheckIn && !isCheckingIn
+
+    val primaryAction: HomeAction
+        get() = when {
+            checkedInToday || presence == PresenceStatus.CHECKING -> HomeAction.NO_ACTION
+            presence == PresenceStatus.LOCATION_PROBLEM -> when (locationIssue) {
+                LocationIssue.PERMISSION, LocationIssue.PRECISE_LOCATION -> HomeAction.ALLOW_LOCATION
+                LocationIssue.SERVICES_OFF -> HomeAction.TURN_ON_LOCATION
+                LocationIssue.OTHER, null -> HomeAction.CHECK_AGAIN
+            }
+            presence == PresenceStatus.AWAY -> HomeAction.CHECK_AGAIN
+            !identityVerified -> HomeAction.VERIFY_IDENTITY
+            else -> HomeAction.ATTEND
+        }
+
+    val primaryActionLabel: String
+        get() = when (primaryAction) {
+            HomeAction.ATTEND -> "Attend"
+            HomeAction.VERIFY_IDENTITY -> "Verify it's you"
+            HomeAction.CHECK_AGAIN -> "Check again"
+            HomeAction.ALLOW_LOCATION ->
+                if (locationIssue == LocationIssue.PRECISE_LOCATION) "Allow precise location" else "Allow location"
+            HomeAction.TURN_ON_LOCATION -> "Turn on location"
+            HomeAction.NO_ACTION -> if (checkedInToday) "Checked in" else "Attend"
+        }
+
+    val primaryActionEnabled: Boolean
+        get() = primaryAction != HomeAction.NO_ACTION && !isCheckingIn && !isRefreshingPresence
 }
 
 sealed interface HomeIntent {
+    /** Home became visible (app in front): start checking the location. */
+    data object ScreenVisible : HomeIntent
+
+    /** Home is no longer visible: stop checking the location. */
+    data object ScreenHidden : HomeIntent
+
+    data object RefreshPresence : HomeIntent
+    data object VerifyIdentity : HomeIntent
+    data object IdentityVerified : HomeIntent
+    data class IdentityNotVerified(val reason: IdentityFailure) : HomeIntent
     data object CheckIn : HomeIntent
 }
 
@@ -58,13 +125,21 @@ sealed interface HomeEffect {
 
     /** Location services are off: ask the user to open the device's location settings. */
     data object PromptEnableLocationServices : HomeEffect
+
+    /** Show the platform's fingerprint / Face ID sheet, then send the result as an intent. */
+    data object RequestIdentityVerification : HomeEffect
 }
 
-/** Home screen (MVI): account summary, the Attend button and recent check-ins. */
+/**
+ * Home screen (MVI). While Home is visible it checks the employee's location; on arrival at the
+ * office it asks for fingerprint / Face ID, and only then enables Attend. Check-in itself checks
+ * the location again.
+ */
 class HomeViewModel(
     observeSignedInUser: ObserveSignedInUserUseCase,
     observeAttendance: ObserveAttendanceUseCase,
     private val checkInUseCase: CheckInUseCase,
+    private val checkOfficeProximity: CheckOfficeProximityUseCase,
     private val getAssignedOffice: GetAssignedOfficeUseCase,
     private val clock: AppClock,
     private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
@@ -76,6 +151,9 @@ class HomeViewModel(
     private val effectChannel = Channel<HomeEffect>(Channel.BUFFERED)
     val effects: Flow<HomeEffect> = effectChannel.receiveAsFlow()
 
+    private var presenceJob: Job? = null
+    private var identityExpiryJob: Job? = null
+
     init {
         viewModelScope.launch {
             // The date is an input too, so "today" rolls over at midnight while the app stays open
@@ -86,10 +164,16 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
-            getAssignedOffice()?.let { office ->
-                mutableState.update {
-                    it.copy(checkInHint = "Check in when you're within ${office.radiusMeters.roundToInt()} m of ${office.name}.")
+            try {
+                getAssignedOffice()?.let { office ->
+                    mutableState.update {
+                        it.copy(checkInHint = "Attend unlocks within ${office.radiusMeters.roundToInt()} m of ${office.name}.")
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The hint is optional; the card still works without it
             }
         }
     }
@@ -105,16 +189,87 @@ class HomeViewModel(
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
+            HomeIntent.ScreenVisible -> startPresenceUpdates()
+            HomeIntent.ScreenHidden -> stopPresenceUpdates()
+            HomeIntent.RefreshPresence -> startPresenceUpdates()
+            HomeIntent.VerifyIdentity -> effectChannel.trySend(HomeEffect.RequestIdentityVerification)
+            HomeIntent.IdentityVerified -> onIdentityVerified()
+            is HomeIntent.IdentityNotVerified -> onIdentityNotVerified(intent.reason)
             HomeIntent.CheckIn -> checkIn()
         }
+    }
+
+    /** Checks now, then keeps checking every 30 s while the employee is away or at the office. */
+    private fun startPresenceUpdates() {
+        presenceJob?.cancel()
+        presenceJob = viewModelScope.launch {
+            while (!mutableState.value.checkedInToday) {
+                refreshPresence()
+                val presence = mutableState.value.presence
+                // A location problem needs the user to act first (permission, settings)
+                if (presence != PresenceStatus.AWAY && presence != PresenceStatus.AT_OFFICE) break
+                delay(PRESENCE_POLL_INTERVAL_MILLIS)
+            }
+        }
+    }
+
+    private fun stopPresenceUpdates() {
+        presenceJob?.cancel()
+        presenceJob = null
+        mutableState.update { it.copy(isRefreshingPresence = false) }
+    }
+
+    private suspend fun refreshPresence() {
+        mutableState.update { it.copy(isRefreshingPresence = true) }
+        val result = try {
+            checkOfficeProximity()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppResult.Failure(CheckInError.LocationUnavailable)
+        } finally {
+            mutableState.update { it.copy(isRefreshingPresence = false) }
+        }
+        val before = mutableState.value.presence
+        mutableState.update { reducePresence(it, result) }
+        val after = mutableState.value
+        // Ask for fingerprint / Face ID automatically only on arrival. Re-asking on every visit
+        // would loop when the PIN screen covers Home and the user cancels it.
+        if (before != PresenceStatus.AT_OFFICE && after.presence == PresenceStatus.AT_OFFICE &&
+            !after.identityVerified && !after.checkedInToday
+        ) {
+            effectChannel.trySend(HomeEffect.RequestIdentityVerification)
+        }
+    }
+
+    private fun onIdentityVerified() {
+        mutableState.update { it.copy(identityVerified = true) }
+        identityExpiryJob?.cancel()
+        identityExpiryJob = viewModelScope.launch {
+            delay(IDENTITY_VALID_MILLIS)
+            mutableState.update { it.copy(identityVerified = false) }
+        }
+    }
+
+    private fun onIdentityNotVerified(reason: IdentityFailure) {
+        mutableState.update { it.copy(identityVerified = false) }
+        val message = when (reason) {
+            IdentityFailure.CANCELLED -> null
+            IdentityFailure.UNAVAILABLE -> "Set up a fingerprint, Face ID or screen lock on this device to check in."
+            IdentityFailure.FAILED -> "Couldn't confirm it's you. Please try again."
+        }
+        message?.let { effectChannel.trySend(HomeEffect.ShowMessage(it)) }
     }
 
     private fun checkIn() {
         if (!mutableState.value.canCheckIn) return
         mutableState.update { it.copy(isCheckingIn = true) }
         viewModelScope.launch {
+            var succeeded = false
             val effect = try {
-                checkInEffect(checkInUseCase(), timeZone)
+                val result = checkInUseCase()
+                succeeded = result is AppResult.Success
+                checkInEffect(result, timeZone)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -124,6 +279,14 @@ class HomeViewModel(
                 mutableState.update { it.copy(isCheckingIn = false) }
             }
             effectChannel.send(effect)
+            if (succeeded) {
+                stopPresenceUpdates()
+                identityExpiryJob?.cancel()
+                mutableState.update { it.copy(identityVerified = false) }
+            } else {
+                // The location may have changed; show the latest on the card
+                startPresenceUpdates()
+            }
         }
     }
 }
@@ -184,5 +347,53 @@ internal fun checkInMessage(
         is CheckInError.OutsideOffice ->
             "You're ${error.distanceMeters.roundToInt()} m from the office. " +
                 "Move within ${error.radiusMeters.roundToInt()} m to check in."
+    }
+}
+
+/** Updates the card from a location check. Leaving the office clears the identity check. */
+internal fun reducePresence(
+    state: HomeState,
+    result: AppResult<OfficeProximity, CheckInError>,
+): HomeState = when (result) {
+    is AppResult.Success -> {
+        val proximity = result.value
+        if (proximity.isWithinRadius) {
+            state.copy(
+                presence = PresenceStatus.AT_OFFICE,
+                presenceMessage = "You're at ${proximity.office.name}",
+                locationIssue = null,
+            )
+        } else {
+            state.copy(
+                presence = PresenceStatus.AWAY,
+                presenceMessage = "You're ${proximity.distanceMeters.roundToInt()} m from ${proximity.office.name}",
+                locationIssue = null,
+                identityVerified = false,
+            )
+        }
+    }
+    is AppResult.Failure -> {
+        val (issue, message) = when (val error = result.error) {
+            CheckInError.LocationPermissionDenied ->
+                LocationIssue.PERMISSION to "Allow location access so the app can confirm you're at the office."
+            CheckInError.PreciseLocationRequired ->
+                LocationIssue.PRECISE_LOCATION to "Allow precise location so the app can confirm you're at the office."
+            CheckInError.LocationServicesOff -> LocationIssue.SERVICES_OFF to "Location is turned off on this device."
+            CheckInError.MockLocationDetected -> LocationIssue.OTHER to "Turn off mock-location apps to check in."
+            is CheckInError.LocationTooImprecise -> LocationIssue.OTHER to
+                "Your location is only accurate to ${error.accuracyMeters.roundToInt()} m. Move near a window or outside."
+            CheckInError.LocationUnavailable ->
+                LocationIssue.OTHER to "Couldn't get your location. Move near a window or outside."
+            CheckInError.NotSignedIn -> LocationIssue.OTHER to "Sign in to record attendance."
+            CheckInError.AlreadyCheckedInToday -> LocationIssue.OTHER to "You've already checked in today."
+            is CheckInError.OutsideOffice -> LocationIssue.OTHER to
+                "You're ${error.distanceMeters.roundToInt()} m from the office."
+        }
+        state.copy(
+            presence = PresenceStatus.LOCATION_PROBLEM,
+            locationIssue = issue,
+            presenceMessage = message,
+            identityVerified = false,
+        )
     }
 }

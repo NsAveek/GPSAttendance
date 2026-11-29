@@ -2,15 +2,18 @@ import SwiftUI
 import shared
 
 struct HomeView: View {
+    let clockStyle: ClockStyle
     let onOpenProfile: () -> Void
     let onOpenHistory: () -> Void
     @StateObject private var model = HomeModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 accountCard
-                checkInCard
+                HomeClockView(style: clockStyle)
+                CheckInCard(state: model.state, onAction: model.perform)
                 recentAttendance
             }
             .padding(16)
@@ -19,6 +22,16 @@ struct HomeView: View {
         .navigationTitle("GPS Attendance")
         .navigationBarTitleDisplayMode(.inline)
         .messageBanner($model.message)
+        // Check the location only while Home is on screen; coming back from Settings re-checks it
+        .onAppear { model.screenVisible() }
+        .onDisappear { model.screenHidden() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                model.screenVisible()
+            } else if phase == .background {
+                model.screenHidden()
+            }
+        }
         .alert("Turn on location?", isPresented: $model.askToEnableLocation) {
             Button("Yes", action: openSettings)
             Button("Not now", role: .cancel) {}
@@ -52,33 +65,6 @@ struct HomeView: View {
         .accessibilityHint("Opens your profile")
     }
 
-    private var checkInCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: model.state.checkedInToday ? "checkmark.circle.fill" : "location.fill")
-                .font(.system(size: 36))
-                .foregroundColor(AppColors.primary)
-                .accessibilityHidden(true)
-            Text("Today").font(.caption.weight(.semibold)).foregroundColor(AppColors.onSurfaceVariant)
-            Text(model.state.todayStatus)
-                .font(.headline)
-                .foregroundColor(AppColors.onSurface)
-                .multilineTextAlignment(.center)
-            Text(model.state.checkInHint)
-                .font(.footnote)
-                .foregroundColor(AppColors.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-            PrimaryButton(
-                title: model.state.checkedInToday ? "Checked in" : "Attend",
-                isLoading: model.state.isCheckingIn,
-                isEnabled: model.state.canCheckIn,
-                action: model.checkIn
-            )
-        }
-        .frame(maxWidth: .infinity)
-        .padding(20)
-        .cardBackground()
-    }
-
     private var recentAttendance: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -104,6 +90,83 @@ struct HomeView: View {
                 .padding(.horizontal, 16)
                 .cardBackground()
             }
+        }
+    }
+}
+
+/// Today's check-in. Glows green once the employee is at the office and has confirmed their
+/// identity; only then is Attend enabled.
+private struct CheckInCard: View {
+    let state: HomeState
+    let onAction: (HomeAction) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glowing = false
+
+    private var ready: Bool { state.isReadyToCheckIn }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            icon
+            Text(ready ? "Identity confirmed" : "Today")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(ready ? .white.opacity(0.85) : AppColors.onSurfaceVariant)
+            Text(state.checkedInToday ? state.todayStatus : state.presenceMessage)
+                .font(.headline)
+                .foregroundColor(ready ? .white : AppColors.onSurface)
+                .multilineTextAlignment(.center)
+            if !state.checkedInToday && !ready && !state.checkInHint.isEmpty {
+                Text(state.checkInHint)
+                    .font(.footnote)
+                    .foregroundColor(AppColors.onSurfaceVariant)
+                    .multilineTextAlignment(.center)
+            }
+            PrimaryButton(
+                title: state.primaryActionLabel,
+                isLoading: state.isCheckingIn,
+                isEnabled: state.primaryActionEnabled,
+                onGreen: ready
+            ) {
+                onAction(state.primaryAction)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 16).fill(
+                ready
+                    ? AnyShapeStyle(LinearGradient(colors: [AppColors.readyGreenLight, AppColors.readyGreenDark], startPoint: .top, endPoint: .bottom))
+                    : AnyShapeStyle(AppColors.card)
+            )
+        )
+        .shadow(color: ready ? AppColors.readyGreenLight.opacity(glowing ? 0.85 : 0.35) : .clear, radius: glowing ? 22 : 8)
+        .animation(.easeInOut(duration: 0.3), value: ready)
+        .onAppear { updateGlow() }
+        .onChange(of: ready) { _ in updateGlow() }
+        .onChange(of: reduceMotion) { _ in updateGlow() }
+    }
+
+    /// Pulses the green halo while ready; a steady glow when Reduce Motion is on.
+    private func updateGlow() {
+        guard ready, !reduceMotion else {
+            glowing = ready
+            return
+        }
+        glowing = false
+        withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glowing = true }
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if state.checkedInToday || ready {
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 36)).foregroundColor(ready ? .white : AppColors.primary)
+        } else if state.presence == PresenceStatus.checking || state.isRefreshingPresence {
+            ProgressView().controlSize(.large)
+        } else if state.presence == PresenceStatus.atOffice {
+            Image(systemName: "lock.fill").font(.system(size: 36)).foregroundColor(AppColors.primary)
+        } else if state.presence == PresenceStatus.locationProblem {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 36)).foregroundColor(AppColors.error)
+        } else {
+            Image(systemName: "location.fill").font(.system(size: 36)).foregroundColor(AppColors.primary)
         }
     }
 }

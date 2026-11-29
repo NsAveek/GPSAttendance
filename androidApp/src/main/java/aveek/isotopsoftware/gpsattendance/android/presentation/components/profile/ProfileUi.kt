@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.AccountAvatar
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
+import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileIntent
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileState
@@ -60,17 +61,19 @@ fun ProfileRoute(
         state = state,
         onBack = onBack,
         onSelectTheme = { viewModel.onIntent(ProfileIntent.SelectTheme(it)) },
+        onSelectClockStyle = { viewModel.onIntent(ProfileIntent.SelectClockStyle(it)) },
         onSignOut = { viewModel.onIntent(ProfileIntent.SignOut) },
     )
 }
 
-/** Account details plus Settings (appearance) and sign-out. */
+/** Account details plus Settings (appearance, Home clock) and sign-out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     state: ProfileState,
     onBack: () -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
+    onSelectClockStyle: (ClockStyle) -> Unit,
     onSignOut: () -> Unit,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
@@ -143,6 +146,12 @@ fun ProfileScreen(
                 }
             }
             item {
+                SettingsChoiceCard(
+                    title = "Home clock",
+                    options = state.clockOptions.map { ChoiceOption(it.label, it.selected) { onSelectClockStyle(it.style) } },
+                )
+            }
+            item {
                 OutlinedButton(
                     onClick = { confirmSignOut = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -182,7 +191,37 @@ private fun ProfileScreenPreview() {
             state = ProfileState(userName = "Emily Johnson", email = "emily.johnson@x.dummyjson.com", username = "emilys", initials = "EJ"),
             onBack = {},
             onSelectTheme = {},
+            onSelectClockStyle = {},
             onSignOut = {},
         )
+    }
+}
+
+private class ChoiceOption(val label: String, val selected: Boolean, val onSelect: () -> Unit)
+
+/** A titled group of radio options, like Appearance. */
+@Composable
+private fun SettingsChoiceCard(title: String, options: List<ChoiceOption>) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.selectableGroup()) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
+            )
+            options.forEach { option ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = option.selected, onClick = option.onSelect, role = Role.RadioButton)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    RadioButton(selected = option.selected, onClick = null)
+                    Spacer(Modifier.width(16.dp))
+                    Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
     }
 }

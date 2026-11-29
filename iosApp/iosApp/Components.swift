@@ -43,25 +43,34 @@ struct PrimaryButton: View {
     let title: String
     var isLoading = false
     var isEnabled = true
+    /// White button with green text, for use on the green "ready" card
+    var onGreen = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             ZStack {
                 if isLoading {
-                    ProgressView().tint(AppColors.onPrimary)
+                    ProgressView().tint(onGreen ? AppColors.readyGreenDark : AppColors.onPrimary)
                 } else {
                     Text(title).font(.headline)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundColor(isEnabled ? AppColors.onPrimary : AppColors.onSurface.opacity(0.38))
-            .background(
-                RoundedRectangle(cornerRadius: 26)
-                    .fill(isEnabled ? AppColors.primary : AppColors.onSurface.opacity(0.12))
-            )
+            .foregroundColor(foreground)
+            .background(RoundedRectangle(cornerRadius: 26).fill(background))
         }
         .disabled(!isEnabled || isLoading)
+    }
+
+    private var foreground: Color {
+        if !isEnabled { return AppColors.onSurface.opacity(0.38) }
+        return onGreen ? AppColors.readyGreenDark : AppColors.onPrimary
+    }
+
+    private var background: Color {
+        if !isEnabled { return AppColors.onSurface.opacity(0.12) }
+        return onGreen ? .white : AppColors.primary
     }
 }
 

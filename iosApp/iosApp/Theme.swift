@@ -16,6 +16,9 @@ enum AppColors {
     static let inverseSurface = Color(light: 0x2E3133, dark: 0xE1E2E5)
     static let inverseOnSurface = Color(light: 0xF0F1F3, dark: 0x191C1E)
     static let card = surfaceVariant.opacity(0.45)
+    // The "ready to check in" card, same greens as Android
+    static let readyGreenLight = Color(UIColor(hex: 0x2EB85C))
+    static let readyGreenDark = Color(UIColor(hex: 0x17733A))
 }
 
 extension Color {

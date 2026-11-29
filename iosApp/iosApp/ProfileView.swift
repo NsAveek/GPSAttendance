@@ -39,6 +39,25 @@ struct ProfileView: View {
             }
 
             Section {
+                ForEach(model.state.clockOptions, id: \.label) { option in
+                    Button {
+                        model.selectClockStyle(option.style)
+                    } label: {
+                        HStack {
+                            Text(option.label).foregroundColor(AppColors.onSurface)
+                            Spacer()
+                            if option.selected {
+                                Image(systemName: "checkmark").foregroundColor(AppColors.primary)
+                            }
+                        }
+                    }
+                    .accessibilityAddTraits(option.selected ? .isSelected : [])
+                }
+            } header: {
+                Text("Home clock")
+            }
+
+            Section {
                 Button(role: .destructive) {
                     confirmSignOut = true
                 } label: {
