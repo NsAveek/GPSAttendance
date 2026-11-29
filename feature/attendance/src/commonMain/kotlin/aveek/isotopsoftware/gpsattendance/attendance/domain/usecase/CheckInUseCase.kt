@@ -40,20 +40,28 @@ class CheckInUseCase(
 
         val office = officeRepository.assignedOffice(user.id)
 
-        val location = when (val result = locationProvider.currentLocation()) {
+        val fix = when (val result = locationProvider.currentLocation()) {
             is AppResult.Success -> result.value
             is AppResult.Failure -> return AppResult.Failure(
                 when (result.error) {
                     LocationError.PermissionDenied -> CheckInError.LocationPermissionDenied
-                    LocationError.PreciseLocationRequired -> CheckInError.PreciseLocationRequired
+                    LocationError.ApproximateOnly -> CheckInError.PreciseLocationRequired
                     LocationError.ServicesDisabled -> CheckInError.LocationServicesOff
-                    LocationError.MockLocation -> CheckInError.MockLocationDetected
                     LocationError.Unavailable -> CheckInError.LocationUnavailable
                 }
             )
         }
 
-        val distance = GeoDistance.metersBetween(location, office.location)
+        // A faked position can't prove the employee is at the office
+        if (fix.isSimulated) return AppResult.Failure(CheckInError.MockLocationDetected)
+
+        // A fix that could be off by more than the radius can't tell inside from outside
+        val accuracy = fix.accuracyMeters
+        if (accuracy != null && accuracy > office.radiusMeters) {
+            return AppResult.Failure(CheckInError.LocationTooImprecise(accuracy, office.radiusMeters))
+        }
+
+        val distance = GeoDistance.metersBetween(fix.point, office.location)
         if (distance > office.radiusMeters) {
             return AppResult.Failure(CheckInError.OutsideOffice(distance, office.radiusMeters))
         }

@@ -24,23 +24,24 @@ class AndroidLocationProvider(context: Context) : LocationProvider {
     private val appContext = context.applicationContext
     private val client = LocationServices.getFusedLocationProviderClient(appContext)
 
-    override suspend fun currentLocation(): AppResult<GeoPoint, LocationError> {
+    override suspend fun currentLocation(): AppResult<LocationFix, LocationError> {
         val fine = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (!fine) {
-            return AppResult.Failure(if (coarse) LocationError.PreciseLocationRequired else LocationError.PermissionDenied)
+            return AppResult.Failure(if (coarse) LocationError.ApproximateOnly else LocationError.PermissionDenied)
         }
         if (!locationServicesEnabled()) return AppResult.Failure(LocationError.ServicesDisabled)
 
         val location = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) { awaitCurrentLocation() }
             ?: return AppResult.Failure(LocationError.Unavailable)
 
-        return when {
-            location.isMockLocation() -> AppResult.Failure(LocationError.MockLocation)
-            location.hasAccuracy() && location.accuracy > MAX_ACCEPTED_ACCURACY_METERS ->
-                AppResult.Failure(LocationError.PreciseLocationRequired)
-            else -> AppResult.Success(GeoPoint(location.latitude, location.longitude))
-        }
+        return AppResult.Success(
+            LocationFix(
+                point = GeoPoint(location.latitude, location.longitude),
+                accuracyMeters = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
+                isSimulated = location.isMockLocation(),
+            )
+        )
     }
 
     private fun isGranted(permission: String): Boolean =

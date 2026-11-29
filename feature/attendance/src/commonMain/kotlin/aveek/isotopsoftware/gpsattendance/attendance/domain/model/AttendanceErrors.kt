@@ -8,6 +8,7 @@ sealed interface CheckInError : AppError {
     data object LocationPermissionDenied : CheckInError
     data object LocationUnavailable : CheckInError
     data object PreciseLocationRequired : CheckInError
+    data class LocationTooImprecise(val accuracyMeters: Double, val radiusMeters: Double) : CheckInError
     data object LocationServicesOff : CheckInError
     data object MockLocationDetected : CheckInError
     data class OutsideOffice(val distanceMeters: Double, val radiusMeters: Double) : CheckInError

@@ -4,7 +4,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCa
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
-import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
+import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.core.location.LocationError
 import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
@@ -36,7 +36,7 @@ class KoinGraphTest {
                     single<KeyValueStore> { InMemoryKeyValueStore() }
                     single<LocationProvider> {
                         object : LocationProvider {
-                            override suspend fun currentLocation(): AppResult<GeoPoint, LocationError> =
+                            override suspend fun currentLocation(): AppResult<LocationFix, LocationError> =
                                 AppResult.Failure(LocationError.Unavailable)
                         }
                     }

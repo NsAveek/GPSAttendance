@@ -164,6 +164,9 @@ internal fun checkInMessage(
         CheckInError.PreciseLocationRequired -> "Turn on Precise location for this app to check in."
         CheckInError.LocationServicesOff -> "Turn on Location in your device settings to check in."
         CheckInError.MockLocationDetected -> "Turn off mock-location apps to check in."
+        is CheckInError.LocationTooImprecise ->
+            "Your location is only accurate to ${error.accuracyMeters.roundToInt()} m. " +
+                "Move near a window or outside and try again."
         is CheckInError.OutsideOffice ->
             "You're ${error.distanceMeters.roundToInt()} m from the office. " +
                 "Move within ${error.radiusMeters.roundToInt()} m to check in."

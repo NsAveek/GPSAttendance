@@ -27,13 +27,13 @@ class IosLocationProvider : LocationProvider {
     // CLLocationManager holds its delegate weakly, so keep the running request alive here
     private var activeRequest: SingleLocationRequest? = null
 
-    override suspend fun currentLocation(): AppResult<GeoPoint, LocationError> =
+    override suspend fun currentLocation(): AppResult<LocationFix, LocationError> =
         withContext(Dispatchers.Main) {
             withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) { requestOnce() }
                 ?: AppResult.Failure(LocationError.Unavailable)
         }
 
-    private suspend fun requestOnce(): AppResult<GeoPoint, LocationError> =
+    private suspend fun requestOnce(): AppResult<LocationFix, LocationError> =
         suspendCancellableCoroutine { continuation ->
             val request = SingleLocationRequest { result ->
                 activeRequest = null
@@ -51,7 +51,7 @@ class IosLocationProvider : LocationProvider {
 
 @OptIn(ExperimentalForeignApi::class)
 private class SingleLocationRequest(
-    private val onResult: (AppResult<GeoPoint, LocationError>) -> Unit,
+    private val onResult: (AppResult<LocationFix, LocationError>) -> Unit,
 ) : NSObject(), CLLocationManagerDelegateProtocol {
 
     private val manager = CLLocationManager()
@@ -78,7 +78,7 @@ private class SingleLocationRequest(
                     manager.requestLocation()
                 }
             }
-            else -> finish(AppResult.Failure(LocationError.PermissionDenied)) // denied or restricted
+            else -> finish(AppResult.Failure(deniedReason())) // denied or restricted
         }
     }
 
@@ -90,23 +90,30 @@ private class SingleLocationRequest(
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         val location = didUpdateLocations.lastOrNull() as? CLLocation
             ?: return finish(AppResult.Failure(LocationError.Unavailable))
-        val simulated = location.sourceInformation?.isSimulatedBySoftware == true
-        val result = when {
-            simulated -> AppResult.Failure(LocationError.MockLocation)
-            location.horizontalAccuracy < 0 || location.horizontalAccuracy > MAX_ACCEPTED_ACCURACY_METERS ->
-                AppResult.Failure(LocationError.PreciseLocationRequired)
-            else -> location.coordinate.useContents { AppResult.Success(GeoPoint(latitude, longitude)) }
-        }
-        finish(result)
+        val point = location.coordinate.useContents { GeoPoint(latitude, longitude) }
+        finish(
+            AppResult.Success(
+                LocationFix(
+                    point = point,
+                    // A negative accuracy means the coordinate is invalid
+                    accuracyMeters = location.horizontalAccuracy.takeIf { it >= 0 },
+                    isSimulated = location.sourceInformation?.isSimulatedBySoftware == true,
+                )
+            )
+        )
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
         val denied = manager.authorizationStatus != kCLAuthorizationStatusAuthorizedWhenInUse &&
             manager.authorizationStatus != kCLAuthorizationStatusAuthorizedAlways
-        finish(AppResult.Failure(if (denied) LocationError.PermissionDenied else LocationError.Unavailable))
+        finish(AppResult.Failure(if (denied) deniedReason() else LocationError.Unavailable))
     }
 
-    private fun finish(result: AppResult<GeoPoint, LocationError>) {
+    /** With Location turned off system-wide the app also looks "denied"; tell the two apart. */
+    private fun deniedReason(): LocationError =
+        if (CLLocationManager.locationServicesEnabled()) LocationError.PermissionDenied else LocationError.ServicesDisabled
+
+    private fun finish(result: AppResult<LocationFix, LocationError>) {
         if (finished) return
         finished = true
         manager.delegate = null

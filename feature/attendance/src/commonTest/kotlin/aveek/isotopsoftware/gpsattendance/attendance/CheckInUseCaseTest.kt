@@ -4,6 +4,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.data.InMemoryAttendanceRepo
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInError
 import aveek.isotopsoftware.gpsattendance.core.location.GeoPoint
 import aveek.isotopsoftware.gpsattendance.core.location.LocationError
+import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
 import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
 import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRepository
@@ -27,8 +28,11 @@ class CheckInUseCaseTest {
 
     private val session = InMemorySessionStore()
     private val records = InMemoryAttendanceRepository()
-    private var location: AppResult<GeoPoint, LocationError> = AppResult.Success(office.location)
+    private var location: AppResult<LocationFix, LocationError> = fixAt(office.location)
     private var now = noon
+
+    private fun fixAt(point: GeoPoint, accuracy: Double? = 10.0, simulated: Boolean = false) =
+        AppResult.Success(LocationFix(point, accuracy, simulated))
 
     private val checkIn = CheckInUseCase(
         sessionStore = session,
@@ -46,7 +50,7 @@ class CheckInUseCaseTest {
     @Test
     fun recordsAttendanceInsideTheRadius() = runTest {
         session.signIn(user)
-        location = AppResult.Success(GeoPoint(3.0005, 101.0)) // about 56 m away
+        location = fixAt(GeoPoint(3.0005, 101.0)) // about 56 m away
 
         val result = checkIn()
 
@@ -57,7 +61,7 @@ class CheckInUseCaseTest {
     @Test
     fun rejectsCheckInFromOutsideTheRadius() = runTest {
         session.signIn(user)
-        location = AppResult.Success(GeoPoint(3.002, 101.0)) // about 222 m away
+        location = fixAt(GeoPoint(3.002, 101.0)) // about 222 m away
 
         val result = checkIn()
 
@@ -95,11 +99,29 @@ class CheckInUseCaseTest {
     @Test
     fun mockLocationIsRejected() = runTest {
         session.signIn(user)
-        location = AppResult.Failure(LocationError.MockLocation)
+        location = fixAt(office.location, simulated = true)
 
         val failure = assertIs<AppResult.Failure<*>>(checkIn())
         assertEquals(CheckInError.MockLocationDetected, failure.error)
         assertEquals(0, records.records(user.id).first().size)
+    }
+
+    @Test
+    fun fixLessAccurateThanTheRadiusIsRejected() = runTest {
+        session.signIn(user)
+        location = fixAt(office.location, accuracy = 350.0)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertIs<CheckInError.LocationTooImprecise>(failure.error)
+    }
+
+    @Test
+    fun approximateOnlyPermissionAsksForPreciseLocation() = runTest {
+        session.signIn(user)
+        location = AppResult.Failure(LocationError.ApproximateOnly)
+
+        val failure = assertIs<AppResult.Failure<*>>(checkIn())
+        assertEquals(CheckInError.PreciseLocationRequired, failure.error)
     }
 
     @Test
