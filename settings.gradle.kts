@@ -16,3 +16,6 @@ dependencyResolutionManagement {
 rootProject.name = "GPS_Attendance"
 include(":androidApp")
 include(":shared")
+include(":core:common")
+include(":core:network")
+include(":feature:auth")
