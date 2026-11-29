@@ -1,6 +1,7 @@
 package aveek.isotopsoftware.gpsattendance.android.presentation.components.home
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -43,6 +45,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -79,10 +84,12 @@ fun HomeRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var askToEnableLocation by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is HomeEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                HomeEffect.PromptEnableLocationServices -> askToEnableLocation = true
             }
         }
     }
@@ -113,6 +120,16 @@ fun HomeRoute(
         }
     }
 
+    if (askToEnableLocation) {
+        TurnOnLocationDialog(
+            onConfirm = {
+                askToEnableLocation = false
+                context.openLocationSettings()
+            },
+            onDismiss = { askToEnableLocation = false },
+        )
+    }
+
     HomeScreen(
         state = state,
         onCheckIn = {
@@ -132,6 +149,26 @@ fun HomeRoute(
 // upgrade-to-precise dialog
 private fun Context.hasLocationPermission(): Boolean =
     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+@Composable
+private fun TurnOnLocationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Turn on location?") },
+        text = { Text("Check-in needs your device's location. Open Location settings to turn it on?") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Yes") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
+    )
+}
+
+/** The system Location page; falls back to this app's settings if a device has none. */
+private fun Context.openLocationSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: ActivityNotFoundException) {
+        openAppSettings()
+    }
+}
 
 private fun Context.openAppSettings() {
     startActivity(

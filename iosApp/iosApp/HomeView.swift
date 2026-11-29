@@ -19,6 +19,18 @@ struct HomeView: View {
         .navigationTitle("GPS Attendance")
         .navigationBarTitleDisplayMode(.inline)
         .messageBanner($model.message)
+        .alert("Turn on location?", isPresented: $model.askToEnableLocation) {
+            Button("Yes", action: openSettings)
+            Button("Not now", role: .cancel) {}
+        } message: {
+            // iOS doesn't let apps open the Location Services page itself, only Settings
+            Text("Check-in needs your device's location. Open Settings, then go to Privacy & Security › Location Services to turn it on.")
+        }
+    }
+
+    private func openSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 
     /// Account details at the top of Home; tapping opens Profile.

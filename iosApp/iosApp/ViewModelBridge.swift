@@ -57,6 +57,7 @@ final class LoginModel: ObservableObject {
 final class HomeModel: ObservableObject {
     @Published private(set) var state: HomeState
     @Published var message: String?
+    @Published var askToEnableLocation = false
     private let viewModel: HomeViewModel
     private var subscriptions: [FlowSubscription] = []
 
@@ -66,7 +67,11 @@ final class HomeModel: ObservableObject {
         state = viewModel.currentState
         subscriptions.append(viewModel.observeState { [weak self] state in self?.state = state })
         subscriptions.append(viewModel.observeEffects { [weak self] effect in
-            if let effect = effect as? HomeEffectShowMessage { self?.message = effect.message }
+            if let effect = effect as? HomeEffectShowMessage {
+                self?.message = effect.message
+            } else if effect is HomeEffectPromptEnableLocationServices {
+                self?.askToEnableLocation = true
+            }
         })
     }
 
