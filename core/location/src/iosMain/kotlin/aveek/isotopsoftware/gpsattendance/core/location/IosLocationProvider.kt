@@ -62,8 +62,8 @@ private const val MAX_FIX_AGE_SECONDS = 10.0
 
 /**
  * A fix at least this accurate ends the request at once. Rougher fresh fixes (Wi-Fi or cell
- * estimates before GPS settles) are kept, and the best one is reported once
- * [BEST_FIX_GRACE_SECONDS] have passed, or at the timeout.
+ * estimates before GPS settles) are kept. The best one is reported once [BEST_FIX_GRACE_SECONDS]
+ * have passed if it is within [SETTLE_EARLY_MAX_ACCURACY_METERS], otherwise at the timeout.
  */
 private const val GOOD_ENOUGH_ACCURACY_METERS = 50.0
 
