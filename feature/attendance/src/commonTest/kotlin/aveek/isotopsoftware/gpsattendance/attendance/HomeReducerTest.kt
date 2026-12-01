@@ -10,6 +10,9 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceErro
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.PresenceStatus
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.StatusTone
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.PresenceChange
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.PresenceEvent
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.checkInMessage
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.reduceHome
@@ -177,5 +180,42 @@ class HomeReducerTest {
             HomeEffect.ShowMessage(UiText(AttendanceText.ERROR_PERMISSION_CHECK_OUT)),
             checkOutEffect(AppResult.Failure(AttendanceError.LocationPermissionDenied)),
         )
+    }
+
+    @Test
+    fun statusFollowsTheDay() {
+        val oneThirty = noonNov29 + 90 * 60 * 1000L
+        val back = record(noonNov29).copy(
+            presence = listOf(
+                PresenceEvent(noonNov29 + 30 * 60 * 1000L, PresenceChange.LEFT_OFFICE),
+                PresenceEvent(oneThirty, PresenceChange.RETURNED),
+            ),
+        )
+        val inOffice = reduceHome(HomeState(), user, listOf(back), eveningNov29, office, utc)
+        assertEquals(StatusTone.IN_OFFICE, inOffice.statusTone)
+        assertEquals(UiText(AttendanceText.STATUS_IN_OFFICE_SINCE, TextArg.Time(oneThirty)), inOffice.statusTitle)
+        assertEquals(UiText(AttendanceText.STATUS_CHECKED_IN_AT, TextArg.Time(noonNov29)), inOffice.statusDetail)
+
+        val away = back.copy(presence = back.presence + PresenceEvent(oneThirty + 60_000L, PresenceChange.LEFT_OFFICE))
+        val awayState = reduceHome(HomeState(), user, listOf(away), eveningNov29, office, utc)
+        assertEquals(StatusTone.AWAY, awayState.statusTone)
+        assertEquals(UiText(AttendanceText.STATUS_AWAY_SINCE, TextArg.Time(oneThirty + 60_000L)), awayState.statusTitle)
+
+        val evening = noonNov29 + 6 * 60 * 60 * 1000L
+        val done = reduceHome(HomeState(), user, listOf(record(noonNov29, checkOutAt = evening)), eveningNov29, office, utc)
+        assertEquals(StatusTone.DONE, done.statusTone)
+        assertEquals(UiText(AttendanceText.STATUS_CHECKED_OUT_AT, TextArg.Time(evening)), done.statusTitle)
+    }
+
+    @Test
+    fun beforeCheckInTheStatusIsThePresenceMessage() {
+        val ready = HomeState(presence = PresenceStatus.AT_OFFICE, identityVerified = true)
+        assertEquals(StatusTone.READY, ready.statusTone)
+        assertEquals(UiText(AttendanceText.STATUS_READY), ready.statusTitle)
+
+        val problem = HomeState(presence = PresenceStatus.LOCATION_PROBLEM, presenceMessage = UiText(AttendanceText.PRESENCE_SERVICES_OFF))
+        assertEquals(StatusTone.PROBLEM, problem.statusTone)
+        assertEquals(UiText(AttendanceText.PRESENCE_SERVICES_OFF), problem.statusTitle)
+        assertEquals(StatusTone.NEUTRAL, HomeState().statusTone)
     }
 }

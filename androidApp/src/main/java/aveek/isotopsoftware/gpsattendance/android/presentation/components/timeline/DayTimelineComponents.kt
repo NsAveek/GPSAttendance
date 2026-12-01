@@ -12,12 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,16 +53,16 @@ import kotlin.math.roundToInt
 
 /** Green for time in the office, following the app's light or dark theme. */
 @Composable
-private fun inOfficeColor(): Color =
+fun inOfficeColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) InOfficeDark else InOfficeLight
 
 /** Time away: the theme's tertiary colour, drawn striped so it doesn't rely on colour alone. */
 @Composable
-private fun awayColor(): Color = MaterialTheme.colorScheme.tertiary
+fun awayColor(): Color = MaterialTheme.colorScheme.tertiary
 
 /**
- * Today on Home: totals, the day bar and its legend. Opens the detailed timeline. While time away
- * can't be counted, explains why and offers to fix it.
+ * Today on Home (status card layout): totals as tiles, the day bar, and a link to the full
+ * timeline. While time away can't be counted, explains why and offers to fix it.
  */
 @Composable
 fun TodayTimelineCard(
@@ -72,45 +73,70 @@ fun TodayTimelineCard(
     onAllow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedCard(onClick = onOpen, modifier = modifier.fillMaxWidth()) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.timeline_card_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        timeline.totals.asString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Text(
+                    stringResource(R.string.home_today),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() },
+                )
+                TextButton(onClick = onOpen) {
+                    Text(stringResource(R.string.home_timeline_link))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.timeline_open))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(stringResource(R.string.timeline_in_office), timeline.inOfficeTotal.asString(), inOfficeColor(), Modifier.weight(1f))
+                StatTile(stringResource(R.string.timeline_away), timeline.awayTotal.asString(), awayColor(), Modifier.weight(1f))
+                StatTile(stringResource(R.string.home_tile_lapses), timeline.lapseCount.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
             }
             DayTimelineBar(timeline)
-            TimelineLegend()
-            if (trackingNotice != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        trackingNotice.asString(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (showAllow) {
-                        TextButton(onClick = onAllow) { Text(stringResource(R.string.timeline_allow)) }
-                    }
-                }
-            }
+            if (trackingNotice != null) TrackingNotice(trackingNotice, showAllow, onAllow)
+        }
+    }
+}
+
+/** A small figure with its label, e.g. "Away · 1h 05m". */
+@Composable
+fun StatTile(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.semantics(mergeDescendants = true) {},
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.titleMedium, color = valueColor, maxLines = 1)
+        }
+    }
+}
+
+/** Why time away isn't counted, with a button to allow background location when that's the fix. */
+@Composable
+fun TrackingNotice(notice: UiText, showAllow: Boolean, onAllow: () -> Unit, modifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        Icon(
+            Icons.Outlined.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            notice.asString(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (showAllow) {
+            TextButton(onClick = onAllow) { Text(stringResource(R.string.timeline_allow)) }
         }
     }
 }

@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import aveek.isotopsoftware.gpsattendance.core.session.ObserveSignedInUserUseCase
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
 import aveek.isotopsoftware.gpsattendance.core.text.UiText
-import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
-import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveClockStyleUseCase
+import aveek.isotopsoftware.gpsattendance.profile.domain.HomeLayout
+import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveHomeLayoutUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveThemeModeUseCase
-import aveek.isotopsoftware.gpsattendance.profile.domain.SetClockStyleUseCase
+import aveek.isotopsoftware.gpsattendance.profile.domain.SetHomeLayoutUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.SetThemeModeUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.SignOutUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
@@ -21,7 +21,13 @@ import kotlinx.coroutines.launch
 
 data class ThemeOptionUi(val mode: ThemeMode, val label: UiText, val selected: Boolean)
 
-data class ClockOptionUi(val style: ClockStyle, val label: UiText, val selected: Boolean)
+/** One Home layout in Settings, with a line on what it shows. */
+data class HomeLayoutOptionUi(
+    val layout: HomeLayout,
+    val label: UiText,
+    val description: UiText,
+    val selected: Boolean,
+)
 
 data class ProfileState(
     val userName: String = "",
@@ -30,22 +36,22 @@ data class ProfileState(
     val initials: String = "",
     val avatarUrl: String? = null,
     val themeOptions: List<ThemeOptionUi> = themeOptionsFor(ThemeMode.SYSTEM),
-    val clockOptions: List<ClockOptionUi> = clockOptionsFor(ClockStyle.DIGITAL),
+    val layoutOptions: List<HomeLayoutOptionUi> = layoutOptionsFor(HomeLayout.STATUS_HERO),
 )
 
 sealed interface ProfileIntent {
     data class SelectTheme(val mode: ThemeMode) : ProfileIntent
-    data class SelectClockStyle(val style: ClockStyle) : ProfileIntent
+    data class SelectHomeLayout(val layout: HomeLayout) : ProfileIntent
     data object SignOut : ProfileIntent
 }
 
-/** Profile screen (MVI): account details plus settings (theme, clock) and sign-out. */
+/** Profile screen (MVI): account details plus settings (theme, Home layout) and sign-out. */
 class ProfileViewModel(
     observeSignedInUser: ObserveSignedInUserUseCase,
     observeThemeMode: ObserveThemeModeUseCase,
-    observeClockStyle: ObserveClockStyleUseCase,
+    observeHomeLayout: ObserveHomeLayoutUseCase,
     private val setThemeMode: SetThemeModeUseCase,
-    private val setClockStyle: SetClockStyleUseCase,
+    private val setHomeLayout: SetHomeLayoutUseCase,
     private val signOut: SignOutUseCase,
 ) : ViewModel() {
 
@@ -54,16 +60,16 @@ class ProfileViewModel(
 
     init {
         viewModelScope.launch {
-            combine(observeSignedInUser(), observeThemeMode(), observeClockStyle()) { user, mode, clock ->
-                Triple(user, mode, clock)
-            }.collect { (user, mode, clock) -> mutableState.update { reduceProfile(it, user, mode, clock) } }
+            combine(observeSignedInUser(), observeThemeMode(), observeHomeLayout()) { user, mode, layout ->
+                Triple(user, mode, layout)
+            }.collect { (user, mode, layout) -> mutableState.update { reduceProfile(it, user, mode, layout) } }
         }
     }
 
     fun onIntent(intent: ProfileIntent) {
         when (intent) {
             is ProfileIntent.SelectTheme -> setThemeMode(intent.mode)
-            is ProfileIntent.SelectClockStyle -> setClockStyle(intent.style)
+            is ProfileIntent.SelectHomeLayout -> setHomeLayout(intent.layout)
             ProfileIntent.SignOut -> signOut()
         }
     }
@@ -73,7 +79,7 @@ internal fun reduceProfile(
     state: ProfileState,
     user: SignedInUser?,
     mode: ThemeMode,
-    clockStyle: ClockStyle,
+    homeLayout: HomeLayout,
 ): ProfileState =
     state.copy(
         userName = user?.displayName.orEmpty(),
@@ -82,7 +88,7 @@ internal fun reduceProfile(
         initials = user?.initials.orEmpty(),
         avatarUrl = user?.avatarUrl,
         themeOptions = themeOptionsFor(mode),
-        clockOptions = clockOptionsFor(clockStyle),
+        layoutOptions = layoutOptionsFor(homeLayout),
     )
 
 internal fun themeOptionsFor(selected: ThemeMode): List<ThemeOptionUi> = ThemeMode.entries.map { mode ->
@@ -97,13 +103,11 @@ internal fun themeOptionsFor(selected: ThemeMode): List<ThemeOptionUi> = ThemeMo
     )
 }
 
-internal fun clockOptionsFor(selected: ClockStyle): List<ClockOptionUi> = ClockStyle.entries.map { style ->
-    ClockOptionUi(
-        style = style,
-        label = when (style) {
-            ClockStyle.DIGITAL -> UiText(ProfileText.CLOCK_DIGITAL)
-            ClockStyle.ANALOG -> UiText(ProfileText.CLOCK_ANALOG)
-        },
-        selected = style == selected,
-    )
+internal fun layoutOptionsFor(selected: HomeLayout): List<HomeLayoutOptionUi> = HomeLayout.entries.map { layout ->
+    val (label, description) = when (layout) {
+        HomeLayout.STATUS_HERO -> ProfileText.LAYOUT_STATUS_HERO to ProfileText.LAYOUT_STATUS_HERO_DESCRIPTION
+        HomeLayout.WORKDAY_RING -> ProfileText.LAYOUT_WORKDAY_RING to ProfileText.LAYOUT_WORKDAY_RING_DESCRIPTION
+        HomeLayout.TIMELINE_FIRST -> ProfileText.LAYOUT_TIMELINE_FIRST to ProfileText.LAYOUT_TIMELINE_FIRST_DESCRIPTION
+    }
+    HomeLayoutOptionUi(layout = layout, label = UiText(label), description = UiText(description), selected = layout == selected)
 }

@@ -7,7 +7,7 @@
     	objects = {
 
     /* Begin PBXBuildFile section */
-		21F566B3877D01502AAC6F62 /* HomeClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03EB548C97853B1FB5166460 /* HomeClockView.swift */; };
+		21F566B3877D01502AAC6F62 /* HomeLayoutViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03EB548C97853B1FB5166460 /* HomeLayoutViews.swift */; };
 		5A1C0FFEE0A1B2C3D4E5F609 /* DayTimelineViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0FFEE0A1B2C3D4E5F60A /* DayTimelineViews.swift */; };
 		5A1C0FFEE0A1B2C3D4E5F603 /* UiTextLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */; };
 		5A1C0FFEE0A1B2C3D4E5F605 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A1C0FFEE0A1B2C3D4E5F606 /* Localizable.strings */; };
@@ -39,7 +39,7 @@
     /* End PBXCopyFilesBuildPhase section */
 
     /* Begin PBXFileReference section */
-		03EB548C97853B1FB5166460 /* HomeClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeClockView.swift; sourceTree = "<group>"; };
+		03EB548C97853B1FB5166460 /* HomeLayoutViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayoutViews.swift; sourceTree = "<group>"; };
 		5A1C0FFEE0A1B2C3D4E5F60A /* DayTimelineViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTimelineViews.swift; sourceTree = "<group>"; };
 		5A1C0FFEE0A1B2C3D4E5F608 /* Head Office.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "Head Office.gpx"; sourceTree = "<group>"; };
 		5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UiTextLocalization.swift; sourceTree = "<group>"; };
@@ -103,7 +103,7 @@
     				7555FF82242A565900829871 /* ContentView.swift */,
     				7555FF8C242A565B00829871 /* Info.plist */,
     				2152FB032600AC8F00CF470E /* iOSApp.swift */,
-				03EB548C97853B1FB5166460 /* HomeClockView.swift */,
+				03EB548C97853B1FB5166460 /* HomeLayoutViews.swift */,
 				5A1C0FFEE0A1B2C3D4E5F60A /* DayTimelineViews.swift */,
 				5A1C0FFEE0A1B2C3D4E5F608 /* Head Office.gpx */,
 				5A1C0FFEE0A1B2C3D4E5F604 /* UiTextLocalization.swift */,
@@ -223,7 +223,7 @@
     			files = (
     				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
     				7555FF83242A565900829871 /* ContentView.swift in Sources */,
-				21F566B3877D01502AAC6F62 /* HomeClockView.swift in Sources */,
+				21F566B3877D01502AAC6F62 /* HomeLayoutViews.swift in Sources */,
 				5A1C0FFEE0A1B2C3D4E5F609 /* DayTimelineViews.swift in Sources */,
 				5A1C0FFEE0A1B2C3D4E5F603 /* UiTextLocalization.swift in Sources */,
 				5A1C0FFEE0A1B2C3D4E5F601 /* OfficePickerView.swift in Sources */,

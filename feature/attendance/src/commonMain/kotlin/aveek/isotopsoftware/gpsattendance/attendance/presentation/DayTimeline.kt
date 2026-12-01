@@ -47,6 +47,20 @@ data class DayTimelineUi(
     val entries: List<TimelineEntryUi>,
     /** "In office 6h 40m · Away 1h 5m" */
     val totals: UiText,
+    /** "6h 40m" and "1h 5m", for layouts that show them separately. */
+    val inOfficeTotal: UiText,
+    val awayTotal: UiText,
+    /** How many times the employee left the office. */
+    val lapseCount: Int,
+    /** Time in the office as a share (0–1) of the office's working hours, e.g. 6h 40m of 9h. */
+    val workdayProgress: Float,
+    /** "of a 9h day" */
+    val workdayLength: UiText,
+    /** The office's closing time, e.g. "18:00". */
+    val dayEnds: UiText,
+    /** First and last time on the bar or ring, e.g. "08:00" and "18:00". */
+    val rangeStart: UiText,
+    val rangeEnd: UiText,
     /** Still running (not checked out): the bar ends at "now". */
     val isLive: Boolean,
 )
@@ -148,6 +162,7 @@ fun buildDayTimeline(record: AttendanceRecord, nowMillis: Long, timeZone: TimeZo
     }
 
     val totals = segments.totals()
+    val workdayMillis = (closes - opens).coerceAtLeast(MINUTE_MILLIS)
     return DayTimelineUi(
         segments = segments.map { TimelineSegmentUi(fraction(it.startMillis), fraction(it.endMillis), it.inOffice) },
         markers = markers,
@@ -159,6 +174,14 @@ fun buildDayTimeline(record: AttendanceRecord, nowMillis: Long, timeZone: TimeZo
             TextArg.Text(durationText(totals.awayMillis)),
         ),
         isLive = isLive,
+        inOfficeTotal = durationText(totals.inOfficeMillis),
+        awayTotal = durationText(totals.awayMillis),
+        lapseCount = segments.count { !it.inOffice },
+        workdayProgress = (totals.inOfficeMillis.toDouble() / workdayMillis).coerceIn(0.0, 1.0).toFloat(),
+        workdayLength = UiText(AttendanceText.TIMELINE_WORKDAY_LENGTH, TextArg.Text(durationText(workdayMillis))),
+        dayEnds = time(closes),
+        rangeStart = time(rangeStart),
+        rangeEnd = time(rangeEnd),
     )
 }
 

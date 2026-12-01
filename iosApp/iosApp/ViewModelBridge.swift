@@ -188,7 +188,7 @@ final class ProfileModel: ObservableObject {
     }
 
     func selectTheme(_ mode: ThemeMode) { viewModel.onIntent(intent: ProfileIntentSelectTheme(mode: mode)) }
-    func selectClockStyle(_ style: ClockStyle) { viewModel.onIntent(intent: ProfileIntentSelectClockStyle(style: style)) }
+    func selectHomeLayout(_ layout: HomeLayout) { viewModel.onIntent(intent: ProfileIntentSelectHomeLayout(layout: layout)) }
     func signOut() { viewModel.onIntent(intent: ProfileIntentSignOut.shared) }
 
     deinit {

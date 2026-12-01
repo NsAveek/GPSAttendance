@@ -4,8 +4,8 @@ import shared
 // Today's in-office and away time: the bar on Home and the detailed timeline. The layout comes
 // from shared code (DayTimelineUi), so both apps show the same day.
 
-/// Today on Home: totals, the day bar and its legend; opens the detailed timeline. While time
-/// away can't be counted, explains why and offers to fix it.
+/// Today on Home (status card layout): totals as tiles, the day bar, and a link to the full
+/// timeline. While time away can't be counted, explains why and offers to fix it.
 struct TodayTimelineCard: View {
     let timeline: DayTimelineUi
     let notice: UiText?
@@ -15,40 +15,25 @@ struct TodayTimelineCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button(action: onOpen) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Today's time")
-                                .font(.headline)
-                                .foregroundColor(AppColors.onSurface)
-                                .accessibilityAddTraits(.isHeader)
-                            Text(timeline.totals.localized)
-                                .font(.subheadline)
-                                .foregroundColor(AppColors.onSurfaceVariant)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundColor(AppColors.onSurfaceVariant)
-                    }
-                    DayTimelineBarView(timeline: timeline)
-                    TimelineLegendView()
+            HStack {
+                Text("Today").font(.headline).foregroundColor(AppColors.onSurface).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(action: onOpen) {
+                    Label("Timeline", systemImage: "chevron.right")
+                        .labelStyle(TrailingIconLabelStyle())
+                        .font(.subheadline.weight(.medium))
+                        .foregroundColor(AppColors.primary)
                 }
-                .contentShape(Rectangle())
+                .accessibilityHint("Opens today's timeline")
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens today's timeline")
-
+            HStack(spacing: 8) {
+                StatTileView(label: "In office", value: timeline.inOfficeTotal.localized, valueColor: AppColors.inOffice)
+                StatTileView(label: "Away", value: timeline.awayTotal.localized, valueColor: AppColors.away)
+                StatTileView(label: "Lapses", value: "\(timeline.lapseCount)")
+            }
+            DayTimelineBarView(timeline: timeline)
             if let notice {
-                HStack(alignment: .center, spacing: 8) {
-                    Image(systemName: "info.circle").foregroundColor(AppColors.onSurfaceVariant)
-                    Text(notice.localized)
-                        .font(.footnote)
-                        .foregroundColor(AppColors.onSurfaceVariant)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if showAllow {
-                        Button("Allow", action: onAllow).foregroundColor(AppColors.primary)
-                    }
-                }
+                TrackingNoticeView(notice: notice, showAllow: showAllow, onAllow: onAllow)
             }
         }
         .padding(16)

@@ -70,6 +70,23 @@ enum class HomeAction {
     NO_ACTION,
 }
 
+/** The colour family of Home's status, the same in every layout. */
+enum class StatusTone {
+    /** Not checked in yet: checking, no office, away from the office, not verified. */
+    NEUTRAL,
+
+    /** A location problem the employee has to fix. */
+    PROBLEM,
+
+    /** At the office with identity confirmed: Attend is enabled. */
+    READY,
+    IN_OFFICE,
+    AWAY,
+
+    /** Checked out: done for today. */
+    DONE,
+}
+
 /** How a fingerprint / Face ID / screen-lock check ended without success. */
 enum class IdentityFailure { CANCELLED, UNAVAILABLE, FAILED }
 
@@ -99,6 +116,10 @@ data class HomeState(
     val timeline: DayTimelineUi? = null,
     /** Checked in and currently outside the office radius. */
     val isAwayFromOffice: Boolean = false,
+    val checkedInAtMillis: Long? = null,
+    val checkedOutAtMillis: Long? = null,
+    /** When the employee last arrived or left, after check-in (for "In office since 13:36"). */
+    val presenceSinceMillis: Long? = null,
     val presenceTracking: PresenceTracking = PresenceTracking.OFF,
 ) {
     /** Shown on the timeline card while time away can't be counted. */
@@ -108,6 +129,37 @@ data class HomeState(
             presenceTracking == PresenceTracking.NEEDS_BACKGROUND_PERMISSION -> UiText(AttendanceText.TRACKING_NEEDS_PERMISSION)
             presenceTracking == PresenceTracking.UNAVAILABLE -> UiText(AttendanceText.TRACKING_UNAVAILABLE)
             else -> null
+        }
+
+    val statusTone: StatusTone
+        get() = when {
+            checkedOutToday -> StatusTone.DONE
+            checkedInToday && isAwayFromOffice -> StatusTone.AWAY
+            checkedInToday -> StatusTone.IN_OFFICE
+            isReadyToCheckIn -> StatusTone.READY
+            presence == PresenceStatus.LOCATION_PROBLEM -> StatusTone.PROBLEM
+            else -> StatusTone.NEUTRAL
+        }
+
+    /** One line for Home's status chip or card, e.g. "In office since 13:36". */
+    val statusTitle: UiText
+        get() = when (statusTone) {
+            StatusTone.DONE -> checkedOutAtMillis
+                ?.let { UiText(AttendanceText.STATUS_CHECKED_OUT_AT, TextArg.Time(it)) } ?: todayStatus
+            StatusTone.AWAY -> presenceSinceMillis
+                ?.let { UiText(AttendanceText.STATUS_AWAY_SINCE, TextArg.Time(it)) } ?: todayStatus
+            StatusTone.IN_OFFICE -> presenceSinceMillis
+                ?.let { UiText(AttendanceText.STATUS_IN_OFFICE_SINCE, TextArg.Time(it)) } ?: todayStatus
+            StatusTone.READY -> UiText(AttendanceText.STATUS_READY)
+            StatusTone.NEUTRAL, StatusTone.PROBLEM -> presenceMessage
+        }
+
+    /** A second line under the status: the check-in time once checked in, else the radius hint. */
+    val statusDetail: UiText?
+        get() = if (checkedInToday) {
+            checkedInAtMillis?.let { UiText(AttendanceText.STATUS_CHECKED_IN_AT, TextArg.Time(it)) }
+        } else {
+            checkInHint
         }
 
     /** The notice comes with a button that asks for "Allow all the time" / "Always". */
@@ -534,6 +586,9 @@ internal fun reduceHome(
         todayStatus = todayStatus(todayRecord),
         timeline = todayRecord?.let { buildDayTimeline(it, nowMillis, timeZone) },
         isAwayFromOffice = todayRecord != null && !todayRecord.isCheckedOut && todayRecord.isAway,
+        checkedInAtMillis = todayRecord?.checkedInAtMillis,
+        checkedOutAtMillis = todayRecord?.checkedOutAtMillis,
+        presenceSinceMillis = todayRecord?.let { it.presence.maxOfOrNull { event -> event.atMillis } ?: it.checkedInAtMillis },
         recentRecords = records.take(RECENT_RECORD_COUNT).map { AttendanceFormatter.toUi(it) },
     )
 }

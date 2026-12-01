@@ -80,4 +80,10 @@ enum class AttendanceText(override val resourceKey: String) : TextKey {
     DURATION_MINUTES("attendance_duration_minutes"),
     TRACKING_NEEDS_PERMISSION("attendance_tracking_needs_permission"),
     TRACKING_UNAVAILABLE("attendance_tracking_unavailable"),
+    STATUS_IN_OFFICE_SINCE("attendance_status_in_office_since"),
+    STATUS_AWAY_SINCE("attendance_status_away_since"),
+    STATUS_CHECKED_OUT_AT("attendance_status_checked_out_at"),
+    STATUS_READY("attendance_status_ready"),
+    STATUS_CHECKED_IN_AT("attendance_status_checked_in_at"),
+    TIMELINE_WORKDAY_LENGTH("attendance_timeline_workday_length"),
 }

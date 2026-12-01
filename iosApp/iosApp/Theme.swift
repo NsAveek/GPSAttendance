@@ -24,6 +24,13 @@ enum AppColors {
     // Day timeline: time in the office (the "ready" green, brighter in dark mode) and time away
     static let inOffice = Color(light: 0x1A7A3D, dark: 0x2EB85C)
     static let away = Color(light: 0x5E5B7D, dark: 0xC7C2EA)
+    static let tertiaryContainer = Color(light: 0xE4DFFF, dark: 0x464364)
+    static let onTertiaryContainer = Color(light: 0x1A1836, dark: 0xE4DFFF)
+    static let errorContainer = Color(light: 0xFFDAD6, dark: 0x93000A)
+    static let onErrorContainer = Color(light: 0x410002, dark: 0xFFDAD6)
+    // The "in office" status chip
+    static let inOfficeChip = Color(light: 0xE3F1E8, dark: 0x1D3B27)
+    static let onInOfficeChip = Color(light: 0x145C2E, dark: 0x9BE3B3)
 }
 
 extension Color {

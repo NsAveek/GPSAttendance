@@ -95,13 +95,23 @@ internal fun TextKey.stringRes(): Int = when (this) {
         AttendanceText.DURATION_MINUTES -> R.string.attendance_duration_minutes
         AttendanceText.TRACKING_NEEDS_PERMISSION -> R.string.attendance_tracking_needs_permission
         AttendanceText.TRACKING_UNAVAILABLE -> R.string.attendance_tracking_unavailable
+        AttendanceText.STATUS_IN_OFFICE_SINCE -> R.string.attendance_status_in_office_since
+        AttendanceText.STATUS_AWAY_SINCE -> R.string.attendance_status_away_since
+        AttendanceText.STATUS_CHECKED_OUT_AT -> R.string.attendance_status_checked_out_at
+        AttendanceText.STATUS_READY -> R.string.attendance_status_ready
+        AttendanceText.STATUS_CHECKED_IN_AT -> R.string.attendance_status_checked_in_at
+        AttendanceText.TIMELINE_WORKDAY_LENGTH -> R.string.attendance_timeline_workday_length
     }
     is ProfileText -> when (this) {
         ProfileText.THEME_SYSTEM -> R.string.profile_theme_system
         ProfileText.THEME_LIGHT -> R.string.profile_theme_light
         ProfileText.THEME_DARK -> R.string.profile_theme_dark
-        ProfileText.CLOCK_DIGITAL -> R.string.profile_clock_digital
-        ProfileText.CLOCK_ANALOG -> R.string.profile_clock_analog
+        ProfileText.LAYOUT_STATUS_HERO -> R.string.profile_layout_status_hero
+        ProfileText.LAYOUT_STATUS_HERO_DESCRIPTION -> R.string.profile_layout_status_hero_description
+        ProfileText.LAYOUT_WORKDAY_RING -> R.string.profile_layout_workday_ring
+        ProfileText.LAYOUT_WORKDAY_RING_DESCRIPTION -> R.string.profile_layout_workday_ring_description
+        ProfileText.LAYOUT_TIMELINE_FIRST -> R.string.profile_layout_timeline_first
+        ProfileText.LAYOUT_TIMELINE_FIRST_DESCRIPTION -> R.string.profile_layout_timeline_first_description
     }
     else -> error("No string resource for $resourceKey")
 }

@@ -69,3 +69,9 @@ val seed = Color(0xFF003243)
 // Time in the office on the day timeline: the "ready" green, brighter in dark mode for contrast
 val InOfficeLight = Color(0xFF1A7A3D)
 val InOfficeDark = Color(0xFF2EB85C)
+
+// The "ready to check in" and "in office" status. The fill is dark enough for white text
+// (WCAG AA, 4.5:1); the brighter green is only for the glowing halo around it.
+val ReadyGreenTop = Color(0xFF1A7A3D)
+val ReadyGreenBottom = Color(0xFF145C2E)
+val ReadyGlow = Color(0xFF2EB85C)

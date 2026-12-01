@@ -3,8 +3,8 @@ package aveek.isotopsoftware.gpsattendance.profile.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import aveek.isotopsoftware.gpsattendance.core.session.ObserveSignedInUserUseCase
-import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
-import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveClockStyleUseCase
+import aveek.isotopsoftware.gpsattendance.profile.domain.HomeLayout
+import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveHomeLayoutUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.ObserveThemeModeUseCase
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/** App-wide state: which part of the app to show, its theme, and the Home clock style. */
+/** App-wide state: which part of the app to show, its theme, and the Home layout. */
 data class AppState(
     val isSignedIn: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val clockStyle: ClockStyle = ClockStyle.DIGITAL,
+    val homeLayout: HomeLayout = HomeLayout.STATUS_HERO,
 )
 
 /**
@@ -28,7 +28,7 @@ data class AppState(
 class AppViewModel(
     observeSignedInUser: ObserveSignedInUserUseCase,
     observeThemeMode: ObserveThemeModeUseCase,
-    observeClockStyle: ObserveClockStyleUseCase,
+    observeHomeLayout: ObserveHomeLayoutUseCase,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(AppState())
@@ -36,8 +36,8 @@ class AppViewModel(
 
     init {
         viewModelScope.launch {
-            combine(observeSignedInUser(), observeThemeMode(), observeClockStyle()) { user, mode, clock ->
-                AppState(isSignedIn = user != null, themeMode = mode, clockStyle = clock)
+            combine(observeSignedInUser(), observeThemeMode(), observeHomeLayout()) { user, mode, layout ->
+                AppState(isSignedIn = user != null, themeMode = mode, homeLayout = layout)
             }.collect { mutableState.value = it }
         }
     }

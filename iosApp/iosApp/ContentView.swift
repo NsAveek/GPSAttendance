@@ -20,7 +20,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if app.state.isSignedIn {
-                SignedInRoot(clockStyle: app.state.clockStyle)
+                SignedInRoot(homeLayout: app.state.homeLayout)
             } else {
                 SignedOutRoot()
             }
@@ -44,13 +44,13 @@ private struct SignedOutRoot: View {
 }
 
 private struct SignedInRoot: View {
-    let clockStyle: ClockStyle
+    let homeLayout: HomeLayout
     @State private var path: [SignedInRoute] = []
 
     var body: some View {
         NavigationStack(path: $path) {
             HomeView(
-                clockStyle: clockStyle,
+                homeLayout: homeLayout,
                 onOpenProfile: { path.append(.profile) },
                 onOpenHistory: { path.append(.history) },
                 onChooseOffice: { path.append(.officePicker) },

@@ -80,9 +80,19 @@
 "attendance_duration_minutes" = "%1$@m";
 "attendance_tracking_needs_permission" = "Time away from the office isn't counted yet. Allow location access all the time.";
 "attendance_tracking_unavailable" = "Time away can't be counted right now. Check that Location is on.";
+"attendance_status_in_office_since" = "In office since %1$@";
+"attendance_status_away_since" = "Away since %1$@";
+"attendance_status_checked_out_at" = "Checked out at %1$@";
+"attendance_status_ready" = "Identity confirmed";
+"attendance_status_checked_in_at" = "Checked in %1$@";
+"attendance_timeline_workday_length" = "of a %1$@ day";
 
 "profile_theme_system" = "System default";
 "profile_theme_light" = "Light";
 "profile_theme_dark" = "Dark";
-"profile_clock_digital" = "Digital";
-"profile_clock_analog" = "Analog";
+"profile_layout_status_hero" = "Status card";
+"profile_layout_status_hero_description" = "A big card with the clock, your status and the main button.";
+"profile_layout_workday_ring" = "Workday ring";
+"profile_layout_workday_ring_description" = "Your office day as a ring, with the main button at the bottom.";
+"profile_layout_timeline_first" = "Timeline";
+"profile_layout_timeline_first_description" = "Today's check-ins and time away up front.";
