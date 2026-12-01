@@ -75,3 +75,8 @@ val InOfficeDark = Color(0xFF2EB85C)
 val ReadyGreenTop = Color(0xFF1A7A3D)
 val ReadyGreenBottom = Color(0xFF145C2E)
 val ReadyGlow = Color(0xFF2EB85C)
+
+// Sign-in brand panel: dark enough for white text (WCAG AA) in both themes
+val BrandPanelLight = Color(0xFF006685)
+val BrandPanelDark = Color(0xFF004D65)
+val OnBrandPanelMuted = Color(0xFFBFE9FF)

@@ -17,6 +17,10 @@
     <string name="login_sign_in">Sign in</string>
     <string name="login_new_user">New user?</string>
     <string name="login_register_here">Register here</string>
+    <string name="login_tagline">Check in the moment you reach the office.</string>
+    <string name="login_welcome">Welcome back</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_hide_password">Hide password</string>
     <string name="registration_title">GPS ATTENDANCE</string>
     <string name="registration_greeting">Hi, There</string>
     <string name="registration_email_hint">Enter your email</string>
