@@ -43,7 +43,6 @@ class KoinGraphTest {
                     single<KeyValueStore> { InMemoryKeyValueStore() }
                     single<GeofenceMonitor> {
                         object : GeofenceMonitor {
-                            override fun hasBackgroundPermission() = false
                             override suspend fun start(region: GeoRegion) = GeofenceProblem.BACKGROUND_PERMISSION_MISSING
                             override suspend fun stop() = Unit
                         }

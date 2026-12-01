@@ -31,7 +31,7 @@ class AndroidGeofenceMonitor(context: Context) : GeofenceMonitor {
         PendingIntent.getBroadcast(appContext, 0, Intent(appContext, GeofenceBroadcastReceiver::class.java), flags)
     }
 
-    override fun hasBackgroundPermission(): Boolean {
+    private fun hasBackgroundPermission(): Boolean {
         val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         // Before Android 10, foreground location also covered the background
         val background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||

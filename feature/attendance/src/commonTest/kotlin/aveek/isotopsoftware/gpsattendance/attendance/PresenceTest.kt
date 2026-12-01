@@ -209,7 +209,6 @@ class PresenceTest {
 
     private class FakeGeofence(var permission: Boolean) : GeofenceMonitor {
         var watching: GeoRegion? = null
-        override fun hasBackgroundPermission() = permission
         override suspend fun start(region: GeoRegion): GeofenceProblem? {
             if (!permission) return GeofenceProblem.BACKGROUND_PERMISSION_MISSING
             watching = region

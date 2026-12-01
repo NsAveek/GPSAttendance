@@ -20,10 +20,10 @@ enum class GeofenceProblem {
  * The monitor only reports facts; what a transition means is decided by the feature.
  */
 interface GeofenceMonitor {
-    /** True when the app may watch regions while it isn't in use. */
-    fun hasBackgroundPermission(): Boolean
-
-    /** Starts (or replaces) watching [region]. Returns null on success. */
+    /**
+     * Starts (or replaces) watching [region]. Returns null once the OS has accepted the region,
+     * otherwise why it couldn't be watched (missing background permission, or the OS refused it).
+     */
     suspend fun start(region: GeoRegion): GeofenceProblem?
 
     /** Stops watching. Safe to call when nothing is watched. */
