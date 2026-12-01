@@ -35,6 +35,7 @@
 "attendance_check_out_failed" = "Couldn't check out. Please try again.";
 "attendance_error_not_signed_in" = "Sign in to record attendance.";
 "attendance_error_offices_unavailable" = "Couldn't load the offices. Please try again.";
+"attendance_error_backend_unavailable" = "Couldn't reach the server. Please try again.";
 "attendance_error_no_office_check_in" = "Choose your office in Settings to check in.";
 "attendance_error_no_office_check_out" = "Choose your office in Settings to check out.";
 "attendance_error_identity_not_confirmed" = "Confirm it's you again to check in.";

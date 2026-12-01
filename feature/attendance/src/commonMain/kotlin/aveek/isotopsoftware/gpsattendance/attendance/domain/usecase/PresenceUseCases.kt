@@ -20,6 +20,7 @@ import aveek.isotopsoftware.gpsattendance.core.time.AppClock
 import aveek.isotopsoftware.gpsattendance.core.time.endOfLocalDayMillis
 import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
 import kotlinx.coroutines.flow.first
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.datetime.TimeZone
 
 /**
@@ -53,9 +54,15 @@ class RecordPresenceChangeUseCase(
         val alreadyThere = (change == PresenceChange.LEFT_OFFICE) == record.isAway
         if (alreadyThere) return AppResult.Success(record)
 
-        return AppResult.Success(
-            attendanceRepository.recordPresence(PresenceRequest(user.id, record.id, PresenceEvent(atMillis, change)))
-        )
+        return try {
+            AppResult.Success(
+                attendanceRepository.recordPresence(PresenceRequest(user.id, record.id, PresenceEvent(atMillis, change)))
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppResult.Failure(AttendanceError.BackendUnavailable)
+        }
     }
 }
 
@@ -65,7 +72,7 @@ class RecordPresenceChangeUseCase(
  * - still at the office: checked out at 23:59 that day.
  *
  * The backend will do this itself; until then the app runs it when Home opens and at midnight.
- * @return the records that were closed.
+ * @return the records that were closed, or [AttendanceError.BackendUnavailable].
  */
 class CloseFinishedDaysUseCase(
     private val sessionStore: SessionStore,
@@ -73,12 +80,23 @@ class CloseFinishedDaysUseCase(
     private val clock: AppClock,
     private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
-    suspend operator fun invoke(): List<AttendanceRecord> {
-        val user = sessionStore.currentUser.value ?: return emptyList()
+    suspend operator fun invoke(): AppResult<List<AttendanceRecord>, AttendanceError> {
+        val user = sessionStore.currentUser.value ?: return AppResult.Failure(AttendanceError.NotSignedIn)
         val today = epochMillisToLocalDateTime(clock.nowMillis(), timeZone).date
-        return attendanceRepository.records(user.id).first()
-            .filter { !it.isCheckedOut && epochMillisToLocalDateTime(it.checkedInAtMillis, timeZone).date < today }
-            .map { record -> attendanceRepository.autoCheckOut(AutoCheckOutRequest(user.id, record.id, autoCheckOutFor(record))) }
+        return try {
+            AppResult.Success(
+                attendanceRepository.records(user.id).first()
+                    .filter { !it.isCheckedOut && epochMillisToLocalDateTime(it.checkedInAtMillis, timeZone).date < today }
+                    .map { record ->
+                        attendanceRepository.autoCheckOut(AutoCheckOutRequest(user.id, record.id, autoCheckOutFor(record)))
+                    }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Tried again on the next start or at the next midnight
+            AppResult.Failure(AttendanceError.BackendUnavailable)
+        }
     }
 
     private fun autoCheckOutFor(record: AttendanceRecord): AutoCheckOut {
@@ -107,7 +125,8 @@ enum class PresenceTracking {
 
 /**
  * Watches the office with the OS geofence from check-in until check-out or midnight, and stops
- * otherwise. Safe to call often: it starts or stops to match today's record.
+ * otherwise. Safe to call often: it starts or stops to match today's record. Never throws: a
+ * failure (backend or system) is reported as [PresenceTracking.UNAVAILABLE].
  */
 class SyncPresenceTrackingUseCase(
     private val sessionStore: SessionStore,
@@ -116,7 +135,15 @@ class SyncPresenceTrackingUseCase(
     private val clock: AppClock,
     private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
-    suspend operator fun invoke(): PresenceTracking {
+    suspend operator fun invoke(): PresenceTracking = try {
+        sync()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PresenceTracking.UNAVAILABLE
+    }
+
+    private suspend fun sync(): PresenceTracking {
         val user = sessionStore.currentUser.value
         val today = epochMillisToLocalDateTime(clock.nowMillis(), timeZone).date
         val openRecord = user?.let { attendanceRepository.records(it.id).first().recordOn(today, timeZone) }

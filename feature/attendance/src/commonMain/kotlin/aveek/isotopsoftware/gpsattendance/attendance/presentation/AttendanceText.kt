@@ -35,6 +35,7 @@ enum class AttendanceText(override val resourceKey: String) : TextKey {
     CHECK_OUT_FAILED("attendance_check_out_failed"),
     ERROR_NOT_SIGNED_IN("attendance_error_not_signed_in"),
     ERROR_OFFICES_UNAVAILABLE("attendance_error_offices_unavailable"),
+    ERROR_BACKEND_UNAVAILABLE("attendance_error_backend_unavailable"),
     ERROR_NO_OFFICE_CHECK_IN("attendance_error_no_office_check_in"),
     ERROR_NO_OFFICE_CHECK_OUT("attendance_error_no_office_check_out"),
     ERROR_IDENTITY_NOT_CONFIRMED("attendance_error_identity_not_confirmed"),

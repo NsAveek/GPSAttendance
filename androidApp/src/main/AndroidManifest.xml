@@ -4,8 +4,6 @@
     <!-- Check-in needs a precise position, to confirm the employee is at the office -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <!-- Between check-in and check-out, counts time away from the office (geofence), also when the app is closed -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <application
         android:name="aveek.isotopsoftware.gpsattendance.GPSAttendanceApp"
         android:allowBackup="false"
@@ -20,9 +18,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Leaving and returning to the office, from the Play services geofence -->
-        <receiver
-            android:name="aveek.isotopsoftware.gpsattendance.core.location.GeofenceBroadcastReceiver"
-            android:exported="false" />
     </application>
 </manifest> 

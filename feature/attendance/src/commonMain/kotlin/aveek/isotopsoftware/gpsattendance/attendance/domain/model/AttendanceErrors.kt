@@ -9,6 +9,9 @@ sealed interface AttendanceError : AppError {
     /** The list of offices couldn't be loaded from the backend. */
     data object OfficesUnavailable : AttendanceError
 
+    /** The attendance backend couldn't be reached or refused the request. */
+    data object BackendUnavailable : AttendanceError
+
     /** The employee hasn't chosen their office in Settings yet. */
     data object NoOfficeSelected : AttendanceError
 

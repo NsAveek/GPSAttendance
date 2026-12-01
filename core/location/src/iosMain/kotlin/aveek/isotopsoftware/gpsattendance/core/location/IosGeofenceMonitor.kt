@@ -27,6 +27,9 @@ class IosGeofenceMonitor(
 
     private val manager = CLLocationManager().also { it.delegate = this }
 
+    // Lives as long as the app: the monitor is a singleton created at start
+    private val scope = MainScope()
+
     override fun hasBackgroundPermission(): Boolean =
         manager.authorizationStatus == kCLAuthorizationStatusAuthorizedAlways
 
@@ -63,7 +66,7 @@ class IosGeofenceMonitor(
 
     private fun deliver(regionId: String, transition: RegionTransition) {
         val atMillis = SystemAppClock.nowMillis()
-        MainScope().launch {
+        scope.launch {
             try {
                 handler().onTransition(regionId, transition, atMillis)
             } catch (e: Exception) {

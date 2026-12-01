@@ -282,13 +282,8 @@ class HomeViewModel(
 
     private fun startNewDay() {
         viewModelScope.launch {
-            try {
-                closeFinishedDays()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Tried again at the next start; the backend will do this itself
-            }
+            // A failure is tried again at the next start or midnight; the backend will do this itself
+            closeFinishedDays()
             syncTracking()
         }
     }
@@ -299,13 +294,7 @@ class HomeViewModel(
      */
     private fun syncTracking(explainIfNeeded: Boolean = false) {
         viewModelScope.launch {
-            val tracking = try {
-                syncPresenceTracking()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                PresenceTracking.UNAVAILABLE
-            }
+            val tracking = syncPresenceTracking()
             mutableState.update { it.copy(presenceTracking = tracking) }
             if (explainIfNeeded && tracking == PresenceTracking.NEEDS_BACKGROUND_PERMISSION) {
                 effectChannel.send(HomeEffect.ExplainBackgroundLocation)
@@ -601,6 +590,7 @@ internal fun attendanceErrorMessage(error: AttendanceError, checkingOut: Boolean
     return when (error) {
         AttendanceError.NotSignedIn -> UiText(AttendanceText.ERROR_NOT_SIGNED_IN)
         AttendanceError.OfficesUnavailable -> UiText(AttendanceText.ERROR_OFFICES_UNAVAILABLE)
+        AttendanceError.BackendUnavailable -> UiText(AttendanceText.ERROR_BACKEND_UNAVAILABLE)
         AttendanceError.NoOfficeSelected ->
             pick(AttendanceText.ERROR_NO_OFFICE_CHECK_IN, AttendanceText.ERROR_NO_OFFICE_CHECK_OUT)
         AttendanceError.IdentityNotConfirmed -> UiText(AttendanceText.ERROR_IDENTITY_NOT_CONFIRMED)

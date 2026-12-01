@@ -182,11 +182,11 @@ class PresenceTest {
     @Test
     fun todayAndCheckedOutDaysAreLeftAlone() = runTest {
         val record = checkedInAt(nineAm)
-        assertTrue(closeFinishedDays().isEmpty()) // still today
+        assertEquals(AppResult.Success(emptyList()), closeFinishedDays()) // still today
 
         backend.checkOut(CheckOutRequest(user.id, record.id, AttendanceEvent(nineAm + 8 * hour, office.location, 5.0, 0.0)))
         now = nineAm + 24 * hour
-        assertTrue(closeFinishedDays().isEmpty())
+        assertEquals(AppResult.Success(emptyList()), closeFinishedDays())
         assertNull(stored().autoCheckOut)
     }
 

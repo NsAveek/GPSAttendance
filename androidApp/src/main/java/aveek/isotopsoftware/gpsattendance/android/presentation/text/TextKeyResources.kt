@@ -50,6 +50,7 @@ internal fun TextKey.stringRes(): Int = when (this) {
         AttendanceText.CHECK_OUT_FAILED -> R.string.attendance_check_out_failed
         AttendanceText.ERROR_NOT_SIGNED_IN -> R.string.attendance_error_not_signed_in
         AttendanceText.ERROR_OFFICES_UNAVAILABLE -> R.string.attendance_error_offices_unavailable
+        AttendanceText.ERROR_BACKEND_UNAVAILABLE -> R.string.attendance_error_backend_unavailable
         AttendanceText.ERROR_NO_OFFICE_CHECK_IN -> R.string.attendance_error_no_office_check_in
         AttendanceText.ERROR_NO_OFFICE_CHECK_OUT -> R.string.attendance_error_no_office_check_out
         AttendanceText.ERROR_IDENTITY_NOT_CONFIRMED -> R.string.attendance_error_identity_not_confirmed

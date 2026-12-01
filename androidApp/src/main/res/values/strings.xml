@@ -107,6 +107,7 @@
     <string name="attendance_check_out_failed">Couldn\'t check out. Please try again.</string>
     <string name="attendance_error_not_signed_in">Sign in to record attendance.</string>
     <string name="attendance_error_offices_unavailable">Couldn\'t load the offices. Please try again.</string>
+    <string name="attendance_error_backend_unavailable">Couldn\'t reach the server. Please try again.</string>
     <string name="attendance_error_no_office_check_in">Choose your office in Settings to check in.</string>
     <string name="attendance_error_no_office_check_out">Choose your office in Settings to check out.</string>
     <string name="attendance_error_identity_not_confirmed">Confirm it\'s you again to check in.</string>
