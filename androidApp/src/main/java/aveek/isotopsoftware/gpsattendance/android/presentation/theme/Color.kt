@@ -65,3 +65,7 @@ val md_theme_dark_scrim = Color(0xFF000000)
 
 
 val seed = Color(0xFF003243)
+
+// Time in the office on the day timeline: the "ready" green, brighter in dark mode for contrast
+val InOfficeLight = Color(0xFF1A7A3D)
+val InOfficeDark = Color(0xFF2EB85C)

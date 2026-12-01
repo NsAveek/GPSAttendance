@@ -16,7 +16,6 @@ import aveek.isotopsoftware.gpsattendance.attendance.presentation.reduceHome
 import aveek.isotopsoftware.gpsattendance.core.result.AppResult
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
 import aveek.isotopsoftware.gpsattendance.core.time.millisUntilNextLocalMidnight
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +31,8 @@ class HomeReducerTest {
     private val user = SignedInUser("7", "emp", "Employee Seven", "emp@example.com", null)
     private val noonNov29 = 1_764_417_600_000L // 2025-11-29 12:00 UTC
     private val dayMillis = 24 * 60 * 60 * 1000L
+    private val eveningNov29 = noonNov29 + 7 * 60 * 60 * 1000L // 19:00, the "now" for most cases
+    private val noonNov30 = noonNov29 + dayMillis
 
     private val office = Office("hq", "Head Office", GeoPoint(3.0, 101.0), radiusMeters = 100.0)
 
@@ -41,7 +42,7 @@ class HomeReducerTest {
 
     @Test
     fun checkedInTodayShowsTheTimeAndBlocksAttend() {
-        val state = reduceHome(HomeState(), user, listOf(record(noonNov29)), LocalDate.parse("2025-11-29"), office, utc)
+        val state = reduceHome(HomeState(), user, listOf(record(noonNov29)), eveningNov29, office, utc)
 
         assertTrue(state.checkedInToday)
         assertFalse(state.canCheckIn)
@@ -53,9 +54,9 @@ class HomeReducerTest {
 
     @Test
     fun yesterdaysCheckInDoesNotCountAfterMidnight() {
-        val yesterday = reduceHome(HomeState(), user, listOf(record(noonNov29)), LocalDate.parse("2025-11-29"), office, utc)
+        val yesterday = reduceHome(HomeState(), user, listOf(record(noonNov29)), eveningNov29, office, utc)
 
-        val nextDay = reduceHome(yesterday, user, listOf(record(noonNov29)), LocalDate.parse("2025-11-30"), office, utc)
+        val nextDay = reduceHome(yesterday, user, listOf(record(noonNov29)), noonNov30, office, utc)
 
         assertFalse(nextDay.checkedInToday)
         // Attend works again once the employee is at the office and verified
@@ -67,7 +68,7 @@ class HomeReducerTest {
     fun showsAtMostFiveRecentCheckIns() {
         val records = (0 until 8).map { record(noonNov29 - it * dayMillis) }
 
-        val state = reduceHome(HomeState(), user, records, LocalDate.parse("2025-11-29"), office, utc)
+        val state = reduceHome(HomeState(), user, records, eveningNov29, office, utc)
 
         assertEquals(5, state.recentRecords.size)
         assertEquals(UiText(AttendanceText.RECORD_DATE, TextArg.Date(noonNov29)), state.recentRecords.first().dateLabel)
@@ -98,7 +99,7 @@ class HomeReducerTest {
 
     @Test
     fun afterCheckingInCheckoutIsTheAction() {
-        val state = reduceHome(HomeState(), user, listOf(record(noonNov29)), LocalDate.parse("2025-11-29"), office, utc)
+        val state = reduceHome(HomeState(), user, listOf(record(noonNov29)), eveningNov29, office, utc)
 
         assertEquals(HomeAction.CHECK_OUT, state.primaryAction)
         assertEquals(UiText(AttendanceText.ACTION_CHECK_OUT), state.primaryActionLabel)
@@ -109,7 +110,7 @@ class HomeReducerTest {
     fun afterCheckingOutTheCardIsDoneForTheDay() {
         val evening = noonNov29 + 6 * 60 * 60 * 1000L
         val state = reduceHome(
-            HomeState(), user, listOf(record(noonNov29, checkOutAt = evening)), LocalDate.parse("2025-11-29"), office, utc,
+            HomeState(), user, listOf(record(noonNov29, checkOutAt = evening)), eveningNov29, office, utc,
         )
 
         assertTrue(state.checkedOutToday)
@@ -128,9 +129,9 @@ class HomeReducerTest {
 
     @Test
     fun checkoutDisappearsAtMidnightAndTheFlowStartsAgain() {
-        val checkedIn = reduceHome(HomeState(), user, listOf(record(noonNov29)), LocalDate.parse("2025-11-29"), office, utc)
+        val checkedIn = reduceHome(HomeState(), user, listOf(record(noonNov29)), eveningNov29, office, utc)
 
-        val nextDay = reduceHome(checkedIn, user, listOf(record(noonNov29)), LocalDate.parse("2025-11-30"), office, utc)
+        val nextDay = reduceHome(checkedIn, user, listOf(record(noonNov29)), noonNov30, office, utc)
 
         assertFalse(nextDay.checkedInToday)
         assertFalse(nextDay.canCheckOut)
@@ -139,7 +140,7 @@ class HomeReducerTest {
 
     @Test
     fun withoutAnOfficeTheCardAsksToChooseOne() {
-        val state = reduceHome(HomeState(), user, emptyList(), LocalDate.parse("2025-11-29"), office = null, timeZone = utc)
+        val state = reduceHome(HomeState(), user, emptyList(), eveningNov29, office = null, timeZone = utc)
 
         assertEquals(PresenceStatus.NO_OFFICE, state.presence)
         assertEquals(HomeAction.CHOOSE_OFFICE, state.primaryAction)
@@ -149,9 +150,9 @@ class HomeReducerTest {
 
     @Test
     fun choosingAnOfficeStartsTheLocationCheck() {
-        val noOffice = reduceHome(HomeState(), user, emptyList(), LocalDate.parse("2025-11-29"), office = null, timeZone = utc)
+        val noOffice = reduceHome(HomeState(), user, emptyList(), eveningNov29, office = null, timeZone = utc)
 
-        val chosen = reduceHome(noOffice, user, emptyList(), LocalDate.parse("2025-11-29"), office, utc)
+        val chosen = reduceHome(noOffice, user, emptyList(), eveningNov29, office, utc)
 
         assertEquals(PresenceStatus.CHECKING, chosen.presence)
         assertEquals("Head Office", chosen.officeName)

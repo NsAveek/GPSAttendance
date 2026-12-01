@@ -23,6 +23,8 @@ extension UiText {
             return date(time.epochMillis).formatted(date: .omitted, time: .shortened)
         case let day as TextArgDate:
             return date(day.epochMillis).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+        case let text as TextArgText:
+            return text.value.localized
         default:
             return ""
         }

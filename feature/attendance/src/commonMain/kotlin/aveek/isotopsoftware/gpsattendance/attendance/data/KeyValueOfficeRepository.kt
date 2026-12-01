@@ -62,8 +62,11 @@ private data class SavedOffice(
     val latitude: Double,
     val longitude: Double,
     val radiusMeters: Double,
+    // Missing in choices saved by earlier versions; the defaults are the usual 9:00–18:00
+    val opensAtMinute: Int = 9 * 60,
+    val closesAtMinute: Int = 18 * 60,
 ) {
-    fun toOffice() = Office(id, name, GeoPoint(latitude, longitude), radiusMeters)
+    fun toOffice() = Office(id, name, GeoPoint(latitude, longitude), radiusMeters, opensAtMinute, closesAtMinute)
 
     companion object {
         fun from(office: Office) = SavedOffice(
@@ -72,6 +75,8 @@ private data class SavedOffice(
             latitude = office.location.latitude,
             longitude = office.location.longitude,
             radiusMeters = office.radiusMeters,
+            opensAtMinute = office.opensAtMinute,
+            closesAtMinute = office.closesAtMinute,
         )
     }
 }

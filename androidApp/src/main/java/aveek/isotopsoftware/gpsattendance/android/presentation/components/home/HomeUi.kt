@@ -105,6 +105,8 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.text.resolve
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceText
 import aveek.isotopsoftware.gpsattendance.core.text.TextArg
 import aveek.isotopsoftware.gpsattendance.core.text.UiText
+import android.os.Build
+import aveek.isotopsoftware.gpsattendance.android.presentation.components.timeline.TodayTimelineCard
 
 private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -124,14 +126,39 @@ fun HomeRoute(
     onOpenProfile: () -> Unit,
     onOpenHistory: () -> Unit,
     onChooseOffice: () -> Unit,
+    onOpenTimeline: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var askToEnableLocation by rememberSaveable { mutableStateOf(false) }
     var confirmCheckOut by rememberSaveable { mutableStateOf(false) }
+    var explainBackgroundLocation by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // "Allow all the time": on Android 11+ the system opens the app's location settings for it
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.onIntent(HomeIntent.RefreshTracking)
+        if (!granted) {
+            scope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.background_location_denied),
+                    actionLabel = context.getString(R.string.common_settings),
+                )
+                if (result == SnackbarResult.ActionPerformed) context.openAppSettings()
+            }
+        }
+    }
+
+    fun requestBackgroundLocation() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            // Before Android 10 the foreground permission covers the background too
+            viewModel.onIntent(HomeIntent.RefreshTracking)
+        }
+    }
 
     // Check the location only while Home is on screen; coming back from Settings re-checks it
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onIntent(HomeIntent.ScreenVisible) }
@@ -156,6 +183,7 @@ fun HomeRoute(
                 is HomeEffect.ShowMessage -> snackbarHostState.showSnackbar(context.resolve(effect.message))
                 HomeEffect.PromptEnableLocationServices -> askToEnableLocation = true
                 HomeEffect.RequestIdentityVerification -> startIdentityCheck()
+                HomeEffect.ExplainBackgroundLocation -> explainBackgroundLocation = true
             }
         }
     }
@@ -208,6 +236,23 @@ fun HomeRoute(
         )
     }
 
+    if (explainBackgroundLocation) {
+        AlertDialog(
+            onDismissRequest = { explainBackgroundLocation = false },
+            title = { Text(stringResource(R.string.background_location_title)) },
+            text = { Text(stringResource(R.string.background_location_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explainBackgroundLocation = false
+                    requestBackgroundLocation()
+                }) { Text(stringResource(R.string.background_location_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { explainBackgroundLocation = false }) { Text(stringResource(R.string.common_not_now)) }
+            },
+        )
+    }
+
     HomeScreen(
         state = state,
         clockStyle = clockStyle,
@@ -225,6 +270,8 @@ fun HomeRoute(
         },
         onOpenProfile = onOpenProfile,
         onOpenHistory = onOpenHistory,
+        onOpenTimeline = onOpenTimeline,
+        onAllowBackgroundLocation = { explainBackgroundLocation = true },
         snackbarHostState = snackbarHostState,
     )
 }
@@ -264,6 +311,8 @@ fun HomeScreen(
     onPrimaryAction: (HomeAction) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenTimeline: () -> Unit = {},
+    onAllowBackgroundLocation: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -280,6 +329,17 @@ fun HomeScreen(
             item { AccountCard(state = state, onClick = onOpenProfile) }
             item { HomeClock(style = clockStyle) }
             item { CheckInCard(state = state, onPrimaryAction = onPrimaryAction) }
+            state.timeline?.let { timeline ->
+                item {
+                    TodayTimelineCard(
+                        timeline = timeline,
+                        trackingNotice = state.trackingNotice,
+                        showAllow = state.needsBackgroundLocation,
+                        onOpen = onOpenTimeline,
+                        onAllow = onAllowBackgroundLocation,
+                    )
+                }
+            }
             item { RecentAttendance(records = state.recentRecords, onSeeAll = onOpenHistory) }
         }
     }

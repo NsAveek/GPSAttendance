@@ -6,6 +6,7 @@ struct HomeView: View {
     let onOpenProfile: () -> Void
     let onOpenHistory: () -> Void
     let onChooseOffice: () -> Void
+    let onOpenTimeline: () -> Void
     @StateObject private var model = HomeModel()
     @State private var confirmCheckOut = false
     @Environment(\.scenePhase) private var scenePhase
@@ -18,6 +19,15 @@ struct HomeView: View {
                 accountCard
                 HomeClockView(style: clockStyle)
                 CheckInCard(state: model.state, onAction: perform)
+                if let timeline = model.state.timeline {
+                    TodayTimelineCard(
+                        timeline: timeline,
+                        notice: model.state.trackingNotice,
+                        showAllow: model.state.needsBackgroundLocation,
+                        onOpen: onOpenTimeline,
+                        onAllow: { model.explainBackgroundLocation = true }
+                    )
+                }
                 recentAttendance
             }
             .padding(16)
@@ -48,6 +58,12 @@ struct HomeView: View {
         } message: {
             // iOS doesn't let apps open the Location Services page itself, only Settings
             Text("Attendance needs your device's location. Open Settings, then go to Privacy & Security › Location Services to turn it on.")
+        }
+        .alert("Count time away?", isPresented: $model.explainBackgroundLocation) {
+            Button("Continue", action: model.requestAlwaysLocation)
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("To record when you step out of the office and come back, change location access to \"Always\". It's only used between check-in and check-out.")
         }
         // Check-out can't be undone, so a stray tap mustn't end the day
         .confirmationDialog("Check out now?", isPresented: $confirmCheckOut, titleVisibility: .visible) {

@@ -58,6 +58,17 @@
     <string name="history_title">Attendance history</string>
     <string name="history_empty">No check-ins yet. Tap Attend on Home when you\'re at the office.</string>
     <string name="record_supporting">%1$s · %2$s</string>
+    <string name="timeline_card_title">Today\'s time</string>
+    <string name="timeline_open">Open today\'s timeline</string>
+    <string name="timeline_in_office">In office</string>
+    <string name="timeline_away">Away</string>
+    <string name="timeline_allow">Allow</string>
+    <string name="timeline_title">Today\'s timeline</string>
+    <string name="timeline_empty">Check in to see today\'s timeline.</string>
+    <string name="background_location_title">Count time away?</string>
+    <string name="background_location_message">To record when you step out of the office and come back, allow location access all the time. It\'s only used between check-in and check-out.</string>
+    <string name="background_location_continue">Continue</string>
+    <string name="background_location_denied">Allow location all the time in Settings to count time away.</string>
 
     <!-- Shared auth text (UiText keys from AuthText) -->
     <string name="auth_login_missing_credentials">Enter your username and password.</string>
@@ -120,6 +131,26 @@
     <string name="attendance_office_detail">%1$s, %2$s · within %3$s m</string>
     <string name="attendance_office_save_sign_in">Sign in to choose your office.</string>
     <string name="attendance_office_save_failed">Couldn\'t save your office. Please try again.</string>
+    <string name="attendance_today_away">Out of the office since %1$s · %2$s</string>
+    <string name="attendance_today_auto_checked_out">Checked in at %1$s · Checked out automatically at %2$s</string>
+    <string name="attendance_record_time_in_auto_out">In %1$s · Out %2$s (auto)</string>
+    <string name="attendance_timeline_time">%1$s</string>
+    <string name="attendance_timeline_now">Now</string>
+    <string name="attendance_timeline_totals">In office %1$s · Away %2$s</string>
+    <string name="attendance_timeline_checked_in">Checked in</string>
+    <string name="attendance_timeline_left">Left the office</string>
+    <string name="attendance_timeline_returned">Back in the office</string>
+    <string name="attendance_timeline_checked_out">Checked out</string>
+    <string name="attendance_timeline_auto_checked_out_left">Checked out automatically: didn\'t come back</string>
+    <string name="attendance_timeline_auto_checked_out_end_of_day">Checked out automatically at the end of the day</string>
+    <string name="attendance_timeline_in_office_for">In office · %1$s</string>
+    <string name="attendance_timeline_in_office_so_far">In office · %1$s so far</string>
+    <string name="attendance_timeline_away_for">Away · %1$s</string>
+    <string name="attendance_timeline_away_so_far">Away · %1$s so far</string>
+    <string name="attendance_duration_hours_minutes">%1$sh %2$sm</string>
+    <string name="attendance_duration_minutes">%1$sm</string>
+    <string name="attendance_tracking_needs_permission">Time away from the office isn\'t counted yet. Allow location access all the time.</string>
+    <string name="attendance_tracking_unavailable">Time away can\'t be counted right now. Check that Location is on.</string>
 
     <!-- Shared profile text (UiText keys from ProfileText) -->
     <string name="profile_theme_system">System default</string>

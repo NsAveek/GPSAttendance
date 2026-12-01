@@ -59,6 +59,26 @@
 "attendance_office_detail" = "%1$@, %2$@ · within %3$@ m";
 "attendance_office_save_sign_in" = "Sign in to choose your office.";
 "attendance_office_save_failed" = "Couldn't save your office. Please try again.";
+"attendance_today_away" = "Out of the office since %1$@ · %2$@";
+"attendance_today_auto_checked_out" = "Checked in at %1$@ · Checked out automatically at %2$@";
+"attendance_record_time_in_auto_out" = "In %1$@ · Out %2$@ (auto)";
+"attendance_timeline_time" = "%1$@";
+"attendance_timeline_now" = "Now";
+"attendance_timeline_totals" = "In office %1$@ · Away %2$@";
+"attendance_timeline_checked_in" = "Checked in";
+"attendance_timeline_left" = "Left the office";
+"attendance_timeline_returned" = "Back in the office";
+"attendance_timeline_checked_out" = "Checked out";
+"attendance_timeline_auto_checked_out_left" = "Checked out automatically: didn't come back";
+"attendance_timeline_auto_checked_out_end_of_day" = "Checked out automatically at the end of the day";
+"attendance_timeline_in_office_for" = "In office · %1$@";
+"attendance_timeline_in_office_so_far" = "In office · %1$@ so far";
+"attendance_timeline_away_for" = "Away · %1$@";
+"attendance_timeline_away_so_far" = "Away · %1$@ so far";
+"attendance_duration_hours_minutes" = "%1$@h %2$@m";
+"attendance_duration_minutes" = "%1$@m";
+"attendance_tracking_needs_permission" = "Time away from the office isn't counted yet. Allow location access all the time.";
+"attendance_tracking_unavailable" = "Time away can't be counted right now. Check that Location is on.";
 
 "profile_theme_system" = "System default";
 "profile_theme_light" = "Light";

@@ -2,10 +2,15 @@ package aveek.isotopsoftware.gpsattendance.di
 
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.DayTimelineViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOutUseCase
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginViewModel
+import aveek.isotopsoftware.gpsattendance.core.location.GeoRegion
+import aveek.isotopsoftware.gpsattendance.core.location.GeofenceMonitor
+import aveek.isotopsoftware.gpsattendance.core.location.GeofenceProblem
+import aveek.isotopsoftware.gpsattendance.core.location.GeofenceTransitionHandler
 import aveek.isotopsoftware.gpsattendance.core.location.LocationFix
 import aveek.isotopsoftware.gpsattendance.core.location.LocationError
 import aveek.isotopsoftware.gpsattendance.core.location.LocationProvider
@@ -36,6 +41,13 @@ class KoinGraphTest {
             modules(
                 appModule() + module {
                     single<KeyValueStore> { InMemoryKeyValueStore() }
+                    single<GeofenceMonitor> {
+                        object : GeofenceMonitor {
+                            override fun hasBackgroundPermission() = false
+                            override suspend fun start(region: GeoRegion) = GeofenceProblem.BACKGROUND_PERMISSION_MISSING
+                            override suspend fun stop() = Unit
+                        }
+                    }
                     single<LocationProvider> {
                         object : LocationProvider {
                             override suspend fun currentLocation(): AppResult<LocationFix, LocationError> =
@@ -51,6 +63,8 @@ class KoinGraphTest {
         koin.get<HomeViewModel>()
         koin.get<AttendanceHistoryViewModel>()
         koin.get<OfficePickerViewModel>()
+        koin.get<DayTimelineViewModel>()
+        koin.get<GeofenceTransitionHandler>()
         koin.get<CheckOutUseCase>()
         koin.get<ProfileViewModel>()
         koin.get<AppViewModel>()

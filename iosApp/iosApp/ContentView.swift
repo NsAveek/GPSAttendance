@@ -9,6 +9,7 @@ enum SignedInRoute: Hashable {
     case profile
     case history
     case officePicker
+    case timeline
 }
 
 /// App root: applies the chosen theme and shows the signed-out or signed-in stack, decided by
@@ -52,13 +53,15 @@ private struct SignedInRoot: View {
                 clockStyle: clockStyle,
                 onOpenProfile: { path.append(.profile) },
                 onOpenHistory: { path.append(.history) },
-                onChooseOffice: { path.append(.officePicker) }
+                onChooseOffice: { path.append(.officePicker) },
+                onOpenTimeline: { path.append(.timeline) }
             )
             .navigationDestination(for: SignedInRoute.self) { route in
                 switch route {
                 case .profile: ProfileView(onOpenOfficePicker: { path.append(.officePicker) })
                 case .history: HistoryView()
                 case .officePicker: OfficePickerView()
+                case .timeline: DayTimelineView()
                 }
             }
         }

@@ -9,6 +9,9 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.recordOn
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOutUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CloseFinishedDaysUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.PresenceTracking
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.SyncPresenceTrackingUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.IDENTITY_CONFIRMATION_VALID_MILLIS
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveSelectedOfficeUseCase
@@ -21,7 +24,7 @@ import aveek.isotopsoftware.gpsattendance.core.text.TextArg
 import aveek.isotopsoftware.gpsattendance.core.text.UiText
 import aveek.isotopsoftware.gpsattendance.core.time.AppClock
 import aveek.isotopsoftware.gpsattendance.core.time.epochMillisToLocalDateTime
-import aveek.isotopsoftware.gpsattendance.core.time.millisUntilNextLocalMidnight
+import aveek.isotopsoftware.gpsattendance.core.time.minuteTicks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,8 +34,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,9 +43,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 private const val RECENT_RECORD_COUNT = 5
-
-// Re-read the date at least this often: timers can run late while the device sleeps
-private const val MAX_DATE_CHECK_INTERVAL_MILLIS = 60_000L
 
 /** While Home is visible, re-check the location this often so the card lights up on arrival. */
 private const val PRESENCE_POLL_INTERVAL_MILLIS = 30_000L
@@ -97,7 +95,25 @@ data class HomeState(
     val identityVerified: Boolean = false,
     /** When the identity check last succeeded; the check-in rule decides if it is still valid. */
     val identityConfirmedAtMillis: Long? = null,
+    /** Today's in-office and away time; null until checked in. */
+    val timeline: DayTimelineUi? = null,
+    /** Checked in and currently outside the office radius. */
+    val isAwayFromOffice: Boolean = false,
+    val presenceTracking: PresenceTracking = PresenceTracking.OFF,
 ) {
+    /** Shown on the timeline card while time away can't be counted. */
+    val trackingNotice: UiText?
+        get() = when {
+            !checkedInToday || checkedOutToday -> null
+            presenceTracking == PresenceTracking.NEEDS_BACKGROUND_PERMISSION -> UiText(AttendanceText.TRACKING_NEEDS_PERMISSION)
+            presenceTracking == PresenceTracking.UNAVAILABLE -> UiText(AttendanceText.TRACKING_UNAVAILABLE)
+            else -> null
+        }
+
+    /** The notice comes with a button that asks for "Allow all the time" / "Always". */
+    val needsBackgroundLocation: Boolean
+        get() = trackingNotice != null && presenceTracking == PresenceTracking.NEEDS_BACKGROUND_PERMISSION
+
     /** At the office with identity confirmed: the card glows green and Attend is enabled. */
     val isReadyToCheckIn: Boolean
         get() = !checkedInToday && presence == PresenceStatus.AT_OFFICE && identityVerified
@@ -169,6 +185,9 @@ sealed interface HomeIntent {
 
     /** Sent after the employee confirms the platform's "Check out now?" dialog. */
     data object CheckOut : HomeIntent
+
+    /** The background-location question was answered (or Settings closed): check tracking again. */
+    data object RefreshTracking : HomeIntent
 }
 
 sealed interface HomeEffect {
@@ -179,13 +198,20 @@ sealed interface HomeEffect {
 
     /** Show the platform's fingerprint / Face ID sheet, then send the result as an intent. */
     data object RequestIdentityVerification : HomeEffect
+
+    /**
+     * Just checked in, and time away can't be counted yet: explain why "Allow all the time" /
+     * "Always" is needed, then ask for it, then send [HomeIntent.RefreshTracking].
+     */
+    data object ExplainBackgroundLocation : HomeEffect
 }
 
 /**
  * Home screen (MVI). While Home is visible it checks the employee's location against the office
  * they chose; on arrival it asks for fingerprint / Face ID, and only then enables Attend. After the
  * check-in, Checkout is enabled until the employee checks out or the day ends at midnight, when
- * the card starts over.
+ * the card starts over. From check-in to check-out the OS geofence counts time away from the office,
+ * shown as today's timeline.
  */
 class HomeViewModel(
     observeSignedInUser: ObserveSignedInUserUseCase,
@@ -194,6 +220,8 @@ class HomeViewModel(
     private val checkInUseCase: CheckInUseCase,
     private val checkOutUseCase: CheckOutUseCase,
     private val checkOfficeProximity: CheckOfficeProximityUseCase,
+    private val closeFinishedDays: CloseFinishedDaysUseCase,
+    private val syncPresenceTracking: SyncPresenceTrackingUseCase,
     private val clock: AppClock,
     private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) : ViewModel() {
@@ -211,19 +239,29 @@ class HomeViewModel(
     private var isScreenVisible = false
 
     private var lastOfficeId: String? = null
+    private var lastDay: LocalDate? = null
+    private var lastUserId: String? = null
 
     init {
         viewModelScope.launch {
-            // The date is an input too, so "today" rolls over at midnight while the app stays open
+            // The time is an input too: "today" rolls over at midnight and the timeline's "now" moves
             combine(
                 observeSignedInUser(),
                 observeAttendance(),
-                currentDate(),
+                clock.minuteTicks(),
                 observeSelectedOffice(),
-            ) { user, records, today, office -> HomeInputs(user, records, today, office) }
+            ) { user, records, now, office -> HomeInputs(user, records, now, office) }
                 .collect { inputs ->
                     val before = mutableState.value
-                    mutableState.update { reduceHome(it, inputs.user, inputs.records, inputs.today, inputs.office, timeZone) }
+                    mutableState.update { reduceHome(it, inputs.user, inputs.records, inputs.nowMillis, inputs.office, timeZone) }
+                    // On sign-in and at midnight: close past days left open, then watch (or stop
+                    // watching) the office for today
+                    val day = epochMillisToLocalDateTime(inputs.nowMillis, timeZone).date
+                    if (inputs.user != null && (inputs.user.id != lastUserId || day != lastDay)) {
+                        lastUserId = inputs.user.id
+                        lastDay = day
+                        startNewDay()
+                    }
                     val after = mutableState.value
                     // A new day (Checkout gone) or a different office: start the location checks over
                     val dayRestarted = before.checkedInToday && !after.checkedInToday
@@ -238,23 +276,49 @@ class HomeViewModel(
     private data class HomeInputs(
         val user: SignedInUser?,
         val records: List<AttendanceRecord>,
-        val today: LocalDate,
+        val nowMillis: Long,
         val office: Office?,
     )
 
-    /** Emits the local date now and again whenever it changes. */
-    private fun currentDate() = flow {
-        while (true) {
-            val now = clock.nowMillis()
-            emit(epochMillisToLocalDateTime(now, timeZone).date)
-            delay(minOf(millisUntilNextLocalMidnight(now, timeZone), MAX_DATE_CHECK_INTERVAL_MILLIS))
+    private fun startNewDay() {
+        viewModelScope.launch {
+            try {
+                closeFinishedDays()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Tried again at the next start; the backend will do this itself
+            }
+            syncTracking()
         }
-    }.distinctUntilChanged()
+    }
+
+    /**
+     * Matches the OS geofence to today's record (on from check-in to check-out).
+     * @param explainIfNeeded after a check-in, explain and ask for background location if missing.
+     */
+    private fun syncTracking(explainIfNeeded: Boolean = false) {
+        viewModelScope.launch {
+            val tracking = try {
+                syncPresenceTracking()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PresenceTracking.UNAVAILABLE
+            }
+            mutableState.update { it.copy(presenceTracking = tracking) }
+            if (explainIfNeeded && tracking == PresenceTracking.NEEDS_BACKGROUND_PERMISSION) {
+                effectChannel.send(HomeEffect.ExplainBackgroundLocation)
+            }
+        }
+    }
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
             HomeIntent.ScreenVisible -> {
                 isScreenVisible = true
+                // Coming back from Settings may have changed the background permission
+                if (mutableState.value.checkedInToday) syncTracking()
                 clearStaleIdentity()
                 startPresenceUpdates(showProgress = mutableState.value.presence == PresenceStatus.CHECKING)
             }
@@ -268,6 +332,7 @@ class HomeViewModel(
             is HomeIntent.IdentityNotVerified -> onIdentityNotVerified(intent.reason)
             HomeIntent.CheckIn -> checkIn()
             HomeIntent.CheckOut -> checkOut()
+            HomeIntent.RefreshTracking -> syncTracking()
         }
     }
 
@@ -413,6 +478,8 @@ class HomeViewModel(
                 stopPresenceUpdates()
                 identityExpiryJob?.cancel()
                 mutableState.update { reduceIdentityCleared(it) }
+                // Start counting time away from the office
+                syncTracking(explainIfNeeded = true)
             } else if (!identityRejected) {
                 // The location may have changed; show the latest on the card (if Home is still shown)
                 startPresenceUpdates(showProgress = false)
@@ -425,7 +492,10 @@ class HomeViewModel(
         mutableState.update { it.copy(isCheckingOut = true) }
         viewModelScope.launch {
             val effect = try {
-                checkOutEffect(checkOutUseCase())
+                val result = checkOutUseCase()
+                // The day is over: stop watching the office
+                if (result is AppResult.Success) syncTracking()
+                checkOutEffect(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -442,10 +512,11 @@ internal fun reduceHome(
     state: HomeState,
     user: SignedInUser?,
     records: List<AttendanceRecord>,
-    today: LocalDate,
+    nowMillis: Long,
     office: Office?,
     timeZone: TimeZone,
 ): HomeState {
+    val today = epochMillisToLocalDateTime(nowMillis, timeZone).date
     val todayRecord = records.recordOn(today, timeZone)
     val withPresence = when {
         office == null -> reduceIdentityCleared(state).copy(
@@ -472,6 +543,8 @@ internal fun reduceHome(
         checkedInToday = todayRecord != null,
         checkedOutToday = todayRecord?.isCheckedOut == true,
         todayStatus = todayStatus(todayRecord),
+        timeline = todayRecord?.let { buildDayTimeline(it, nowMillis, timeZone) },
+        isAwayFromOffice = todayRecord != null && !todayRecord.isCheckedOut && todayRecord.isAway,
         recentRecords = records.take(RECENT_RECORD_COUNT).map { AttendanceFormatter.toUi(it) },
     )
 }
@@ -479,9 +552,18 @@ internal fun reduceHome(
 private fun todayStatus(record: AttendanceRecord?): UiText {
     if (record == null) return UiText(AttendanceText.TODAY_NOT_CHECKED_IN)
     val checkIn = TextArg.Time(record.checkedInAtMillis)
-    val checkOut = record.checkOut
-        ?: return UiText(AttendanceText.TODAY_CHECKED_IN, checkIn, TextArg.Plain(record.office.name))
-    return UiText(AttendanceText.TODAY_CHECKED_OUT, checkIn, TextArg.Time(checkOut.atMillis))
+    val checkedOutAt = record.checkedOutAtMillis
+    return when {
+        checkedOutAt != null && record.autoCheckOut != null ->
+            UiText(AttendanceText.TODAY_AUTO_CHECKED_OUT, checkIn, TextArg.Time(checkedOutAt))
+        checkedOutAt != null -> UiText(AttendanceText.TODAY_CHECKED_OUT, checkIn, TextArg.Time(checkedOutAt))
+        record.isAway -> UiText(
+            AttendanceText.TODAY_AWAY,
+            TextArg.Time(record.presence.last().atMillis),
+            TextArg.Plain(record.office.name),
+        )
+        else -> UiText(AttendanceText.TODAY_CHECKED_IN, checkIn, TextArg.Plain(record.office.name))
+    }
 }
 
 /** What the screen should do after a check-in attempt. */

@@ -21,6 +21,9 @@ enum AppColors {
     static let readyGreenTop = Color(UIColor(hex: 0x1A7A3D))
     static let readyGreenBottom = Color(UIColor(hex: 0x145C2E))
     static let readyGlow = Color(UIColor(hex: 0x2EB85C))
+    // Day timeline: time in the office (the "ready" green, brighter in dark mode) and time away
+    static let inOffice = Color(light: 0x1A7A3D, dark: 0x2EB85C)
+    static let away = Color(light: 0x5E5B7D, dark: 0xC7C2EA)
 }
 
 extension Color {
