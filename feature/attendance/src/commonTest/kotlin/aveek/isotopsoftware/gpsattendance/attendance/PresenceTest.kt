@@ -13,6 +13,7 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.PresenceChange
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.PresenceEvent
 import aveek.isotopsoftware.gpsattendance.attendance.domain.presenceSegments
+import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.AttendanceRepository
 import aveek.isotopsoftware.gpsattendance.attendance.domain.totals
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CloseFinishedDaysUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.PresenceTracking
@@ -28,6 +29,7 @@ import aveek.isotopsoftware.gpsattendance.core.session.InMemorySessionStore
 import aveek.isotopsoftware.gpsattendance.core.session.SignedInUser
 import aveek.isotopsoftware.gpsattendance.core.time.AppClock
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -116,6 +118,19 @@ class PresenceTest {
             listOf(PresenceChange.LEFT_OFFICE, PresenceChange.RETURNED),
             stored().presence.map { it.change },
         )
+    }
+
+    @Test
+    fun aBackendFailureIsReportedNotThrown() = runTest {
+        checkedInAt(nineAm)
+        val failingBackend = object : AttendanceRepository by backend {
+            override fun records(userId: String) = flow<List<AttendanceRecord>> { error("Backend down") }
+        }
+        val record = RecordPresenceChangeUseCase(session, failingBackend, utc)
+
+        val result = record("hq", RegionTransition.EXITED, nineAm + hour)
+
+        assertEquals(AppResult.Failure(AttendanceError.BackendUnavailable), result)
     }
 
     @Test

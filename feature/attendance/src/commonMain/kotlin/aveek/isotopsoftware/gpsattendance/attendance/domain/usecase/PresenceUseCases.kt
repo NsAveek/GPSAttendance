@@ -42,7 +42,14 @@ class RecordPresenceChangeUseCase(
     ): AppResult<AttendanceRecord, AttendanceError> {
         val user = sessionStore.currentUser.value ?: return AppResult.Failure(AttendanceError.NotSignedIn)
         val day = epochMillisToLocalDateTime(atMillis, timeZone).date
-        val record = attendanceRepository.records(user.id).first().recordOn(day, timeZone)
+        val records = try {
+            attendanceRepository.records(user.id).first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return AppResult.Failure(AttendanceError.BackendUnavailable)
+        }
+        val record = records.recordOn(day, timeZone)
             ?.takeIf { it.office.id == officeId && atMillis >= it.checkedInAtMillis }
             ?: return AppResult.Failure(AttendanceError.NotCheckedInToday)
         if (record.isCheckedOut) return AppResult.Failure(AttendanceError.AlreadyCheckedOutToday)
