@@ -65,12 +65,14 @@ class DayTimelineTest {
         assertEquals(
             UiText(AttendanceText.TIMELINE_TOTALS, TextArg.Text(hm(5, 0)), TextArg.Text(hm(1, 0))),
             timeline.totals,
-        )        assertEquals(hm(5, 0), timeline.inOfficeTotal)
+        )
+        assertEquals(hm(5, 0), timeline.inOfficeTotal)
         assertEquals(hm(1, 0), timeline.awayTotal)
         assertEquals(1, timeline.lapseCount)
         assertEquals(5f / 9, timeline.workdayProgress)
         assertEquals(UiText(AttendanceText.TIMELINE_TIME, TextArg.Time(nineAm + 9 * hour)), timeline.dayEnds)
         assertEquals(UiText(AttendanceText.TIMELINE_TIME, TextArg.Time(nineAm)), timeline.rangeStart)
+        assertEquals(UiText(AttendanceText.TIMELINE_TIME, TextArg.Time(nineAm)), timeline.checkedIn)
     }
 
     @Test

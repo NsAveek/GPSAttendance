@@ -370,7 +370,7 @@ struct WorkdayRingHome: View {
                     if let timeline = state.timeline {
                         TimelineLegendView().padding(.top, 8)
                         HStack(spacing: 8) {
-                            StatTileView(label: "Checked in", value: timeline.entries.first?.time.localized ?? "", centered: true)
+                            StatTileView(label: "Checked in", value: timeline.checkedIn.localized, centered: true)
                             StatTileView(label: "Away", value: timeline.awayTotal.localized, valueColor: AppColors.away, centered: true)
                             StatTileView(label: "Day ends", value: timeline.dayEnds.localized, centered: true)
                         }

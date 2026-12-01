@@ -452,9 +452,7 @@ fun WorkdayRingHome(state: HomeState, actions: HomeActions, contentPadding: Padd
             TimelineLegend()
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                state.checkedInAtMillis?.let {
-                    StatTile(stringResource(R.string.home_tile_checked_in), timeline.entries.first().time.asString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                }
+                StatTile(stringResource(R.string.home_tile_checked_in), timeline.checkedIn.asString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
                 StatTile(stringResource(R.string.timeline_away), timeline.awayTotal.asString(), awayColor(), Modifier.weight(1f))
                 StatTile(stringResource(R.string.home_tile_day_ends), timeline.dayEnds.asString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
             }

@@ -56,6 +56,8 @@ data class DayTimelineUi(
     val workdayProgress: Float,
     /** "of a 9h day" */
     val workdayLength: UiText,
+    /** The check-in time, e.g. "08:57". */
+    val checkedIn: UiText,
     /** The office's closing time, e.g. "18:00". */
     val dayEnds: UiText,
     /** First and last time on the bar or ring, e.g. "08:00" and "18:00". */
@@ -179,6 +181,7 @@ fun buildDayTimeline(record: AttendanceRecord, nowMillis: Long, timeZone: TimeZo
         lapseCount = segments.count { !it.inOffice },
         workdayProgress = (totals.inOfficeMillis.toDouble() / workdayMillis).coerceIn(0.0, 1.0).toFloat(),
         workdayLength = UiText(AttendanceText.TIMELINE_WORKDAY_LENGTH, TextArg.Text(durationText(workdayMillis))),
+        checkedIn = time(record.checkedInAtMillis),
         dayEnds = time(closes),
         rangeStart = time(rangeStart),
         rangeEnd = time(rangeEnd),
