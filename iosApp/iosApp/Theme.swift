@@ -12,6 +12,10 @@ enum AppColors {
     static let onSurface = Color(light: 0x191C1E, dark: 0xE1E2E5)
     static let onSurfaceVariant = Color(light: 0x40484C, dark: 0xC0C8CD)
     static let outline = Color(light: 0x70787D, dark: 0x8A9297)
+    static let outlineVariant = Color(light: 0xC0C8CD, dark: 0x40484C)
+    /// Sign-in brand panel: dark enough for white text in both themes
+    static let brandPanel = Color(light: 0x006685, dark: 0x004D65)
+    static let onBrandPanelMuted = Color(UIColor(hex: 0xBFE9FF))
     static let error = Color(light: 0xBA1A1A, dark: 0xFFB4AB)
     static let inverseSurface = Color(light: 0x2E3133, dark: 0xE1E2E5)
     static let inverseOnSurface = Color(light: 0xF0F1F3, dark: 0x191C1E)
