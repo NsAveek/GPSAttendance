@@ -60,8 +60,11 @@ final class HomeModel: ObservableObject {
     @Published private(set) var state: HomeState
     @Published var message: String?
     @Published var askToEnableLocation = false
+    /// Explain why "Always" location is needed before asking for it.
+    @Published var explainBackgroundLocation = false
     private let viewModel: HomeViewModel
     private var subscriptions: [FlowSubscription] = []
+    private let authorization = AuthorizationObserver()
 
     init() {
         let viewModel = ViewModels.shared.home()
@@ -75,8 +78,24 @@ final class HomeModel: ObservableObject {
                 self?.askToEnableLocation = true
             } else if effect is HomeEffectRequestIdentityVerification {
                 self?.verifyIdentity()
+            } else if effect is HomeEffectExplainBackgroundLocation {
+                self?.explainBackgroundLocation = true
             }
         })
+        // Answering the "Always" prompt changes the authorization: check tracking again
+        authorization.onChange = { [weak viewModel] in viewModel?.onIntent(intent: HomeIntentRefreshTracking.shared) }
+    }
+
+    /// Asks iOS to change location access to "Always". iOS shows that prompt only once; after
+    /// that the choice can only be changed in Settings.
+    func requestAlwaysLocation() {
+        let key = "asked_always_location"
+        if authorization.manager.authorizationStatus == .authorizedWhenInUse && !UserDefaults.standard.bool(forKey: key) {
+            UserDefaults.standard.set(true, forKey: key)
+            authorization.manager.requestAlwaysAuthorization()
+        } else if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
     }
 
     /// Home is on screen: check the location (and keep checking while on the way in).
@@ -169,7 +188,7 @@ final class ProfileModel: ObservableObject {
     }
 
     func selectTheme(_ mode: ThemeMode) { viewModel.onIntent(intent: ProfileIntentSelectTheme(mode: mode)) }
-    func selectClockStyle(_ style: ClockStyle) { viewModel.onIntent(intent: ProfileIntentSelectClockStyle(style: style)) }
+    func selectHomeLayout(_ layout: HomeLayout) { viewModel.onIntent(intent: ProfileIntentSelectHomeLayout(layout: layout)) }
     func signOut() { viewModel.onIntent(intent: ProfileIntentSignOut.shared) }
 
     deinit {
@@ -205,6 +224,39 @@ final class OfficePickerModel: ObservableObject {
 
     deinit {
         subscriptions.forEach { $0.cancel() }
+        viewModel.dispose()
+    }
+}
+
+/// Reports changes to this app's location authorization.
+final class AuthorizationObserver: NSObject, CLLocationManagerDelegate {
+    let manager = CLLocationManager()
+    var onChange: (() -> Void)?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        onChange?()
+    }
+}
+
+final class DayTimelineModel: ObservableObject {
+    @Published private(set) var state: DayTimelineState
+    private let viewModel: DayTimelineViewModel
+    private var subscription: FlowSubscription?
+
+    init() {
+        let viewModel = ViewModels.shared.dayTimeline()
+        self.viewModel = viewModel
+        state = viewModel.currentState
+        subscription = viewModel.observeState { [weak self] state in self?.state = state }
+    }
+
+    deinit {
+        subscription?.cancel()
         viewModel.dispose()
     }
 }

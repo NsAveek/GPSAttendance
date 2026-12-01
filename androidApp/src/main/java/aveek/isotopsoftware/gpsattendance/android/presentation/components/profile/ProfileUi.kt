@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import aveek.isotopsoftware.gpsattendance.android.presentation.components.common.AccountAvatar
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
-import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
+import aveek.isotopsoftware.gpsattendance.profile.domain.HomeLayout
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileIntent
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileState
@@ -73,12 +73,12 @@ fun ProfileRoute(
         onBack = onBack,
         onOpenOfficePicker = onOpenOfficePicker,
         onSelectTheme = { viewModel.onIntent(ProfileIntent.SelectTheme(it)) },
-        onSelectClockStyle = { viewModel.onIntent(ProfileIntent.SelectClockStyle(it)) },
+        onSelectHomeLayout = { viewModel.onIntent(ProfileIntent.SelectHomeLayout(it)) },
         onSignOut = { viewModel.onIntent(ProfileIntent.SignOut) },
     )
 }
 
-/** Account details plus Settings (office, appearance, Home clock) and sign-out. */
+/** Account details plus Settings (office, appearance, Home layout) and sign-out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
@@ -87,7 +87,7 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onOpenOfficePicker: () -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
-    onSelectClockStyle: (ClockStyle) -> Unit,
+    onSelectHomeLayout: (HomeLayout) -> Unit,
     onSignOut: () -> Unit,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
@@ -178,8 +178,10 @@ fun ProfileScreen(
             }
             item {
                 SettingsChoiceCard(
-                    title = stringResource(R.string.profile_home_clock),
-                    options = state.clockOptions.map { ChoiceOption(it.label.asString(), it.selected) { onSelectClockStyle(it.style) } },
+                    title = stringResource(R.string.profile_home_layout),
+                    options = state.layoutOptions.map {
+                        ChoiceOption(it.label.asString(), it.selected, it.description.asString()) { onSelectHomeLayout(it.layout) }
+                    },
                 )
             }
             item {
@@ -224,13 +226,18 @@ private fun ProfileScreenPreview() {
             onBack = {},
             onOpenOfficePicker = {},
             onSelectTheme = {},
-            onSelectClockStyle = {},
+            onSelectHomeLayout = {},
             onSignOut = {},
         )
     }
 }
 
-private class ChoiceOption(val label: String, val selected: Boolean, val onSelect: () -> Unit)
+private class ChoiceOption(
+    val label: String,
+    val selected: Boolean,
+    val description: String? = null,
+    val onSelect: () -> Unit,
+)
 
 /** A titled group of radio options, like Appearance. */
 @Composable
@@ -252,7 +259,12 @@ private fun SettingsChoiceCard(title: String, options: List<ChoiceOption>) {
                 ) {
                     RadioButton(selected = option.selected, onClick = null)
                     Spacer(Modifier.width(16.dp))
-                    Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                    Column {
+                        Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                        option.description?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

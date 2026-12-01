@@ -18,12 +18,17 @@ data class AttendanceRecordUi(
 )
 
 internal object AttendanceFormatter {
+    private fun timeLabel(record: AttendanceRecord): UiText {
+        val checkIn = TextArg.Time(record.checkedInAtMillis)
+        val checkedOutAt = record.checkedOutAtMillis ?: return UiText(AttendanceText.RECORD_TIME_IN, checkIn)
+        val key = if (record.autoCheckOut != null) AttendanceText.RECORD_TIME_IN_AUTO_OUT else AttendanceText.RECORD_TIME_IN_OUT
+        return UiText(key, checkIn, TextArg.Time(checkedOutAt))
+    }
+
     fun toUi(record: AttendanceRecord): AttendanceRecordUi = AttendanceRecordUi(
         id = record.id,
         dateLabel = UiText(AttendanceText.RECORD_DATE, TextArg.Date(record.checkedInAtMillis)),
-        timeLabel = record.checkOut?.let {
-            UiText(AttendanceText.RECORD_TIME_IN_OUT, TextArg.Time(record.checkedInAtMillis), TextArg.Time(it.atMillis))
-        } ?: UiText(AttendanceText.RECORD_TIME_IN, TextArg.Time(record.checkedInAtMillis)),
+        timeLabel = timeLabel(record),
         officeName = record.office.name,
         distanceLabel = UiText(AttendanceText.RECORD_DISTANCE, TextArg.Number(record.checkIn.distanceMeters.roundToInt())),
     )

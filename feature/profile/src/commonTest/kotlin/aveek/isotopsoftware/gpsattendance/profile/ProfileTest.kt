@@ -1,12 +1,12 @@
 package aveek.isotopsoftware.gpsattendance.profile
 
 import aveek.isotopsoftware.gpsattendance.core.storage.InMemoryKeyValueStore
-import aveek.isotopsoftware.gpsattendance.profile.data.KeyValueClockStyleRepository
+import aveek.isotopsoftware.gpsattendance.profile.data.KeyValueHomeLayoutRepository
 import aveek.isotopsoftware.gpsattendance.profile.data.KeyValueThemeRepository
-import aveek.isotopsoftware.gpsattendance.profile.domain.ClockStyle
+import aveek.isotopsoftware.gpsattendance.profile.domain.HomeLayout
 import aveek.isotopsoftware.gpsattendance.profile.domain.ThemeMode
 import aveek.isotopsoftware.gpsattendance.profile.presentation.ProfileText
-import aveek.isotopsoftware.gpsattendance.profile.presentation.clockOptionsFor
+import aveek.isotopsoftware.gpsattendance.profile.presentation.layoutOptionsFor
 import aveek.isotopsoftware.gpsattendance.profile.presentation.themeOptionsFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,19 +33,22 @@ class ProfileTest {
     }
 
     @Test
-    fun clockStyleDefaultsToDigitalAndIsSaved() {
+    fun homeLayoutDefaultsToTheStatusCardAndIsSaved() {
         val store = InMemoryKeyValueStore()
-        assertEquals(ClockStyle.DIGITAL, KeyValueClockStyleRepository(store).clockStyle.value)
+        assertEquals(HomeLayout.STATUS_HERO, KeyValueHomeLayoutRepository(store).homeLayout.value)
 
-        KeyValueClockStyleRepository(store).setClockStyle(ClockStyle.ANALOG)
+        KeyValueHomeLayoutRepository(store).setHomeLayout(HomeLayout.WORKDAY_RING)
 
-        assertEquals(ClockStyle.ANALOG, KeyValueClockStyleRepository(store).clockStyle.value)
+        assertEquals(HomeLayout.WORKDAY_RING, KeyValueHomeLayoutRepository(store).homeLayout.value)
     }
 
     @Test
-    fun clockOptionsMarkTheChosenStyle() {
-        val options = clockOptionsFor(ClockStyle.ANALOG)
-        assertEquals(listOf(ProfileText.CLOCK_DIGITAL, ProfileText.CLOCK_ANALOG), options.map { it.label.key })
-        assertEquals(listOf(ClockStyle.ANALOG), options.filter { it.selected }.map { it.style })
+    fun layoutOptionsMarkTheChosenLayout() {
+        val options = layoutOptionsFor(HomeLayout.WORKDAY_RING)
+        assertEquals(
+            listOf(ProfileText.LAYOUT_STATUS_HERO, ProfileText.LAYOUT_WORKDAY_RING, ProfileText.LAYOUT_TIMELINE_FIRST),
+            options.map { it.label.key },
+        )
+        assertEquals(listOf(HomeLayout.WORKDAY_RING), options.filter { it.selected }.map { it.layout })
     }
 }

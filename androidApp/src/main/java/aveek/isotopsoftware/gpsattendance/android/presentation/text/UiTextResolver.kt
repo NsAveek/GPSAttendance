@@ -29,6 +29,7 @@ private fun Context.formatArg(arg: TextArg): String = when (arg) {
     is TextArg.Number -> NumberFormat.getIntegerInstance().format(arg.value)
     // Follows the device's 12/24-hour setting
     is TextArg.Time -> DateFormat.getTimeFormat(this).format(Date(arg.epochMillis))
+    is TextArg.Text -> resolve(arg.value)
     is TextArg.Date -> DateUtils.formatDateTime(
         this,
         arg.epochMillis,

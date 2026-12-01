@@ -8,16 +8,22 @@ import aveek.isotopsoftware.gpsattendance.attendance.domain.repository.OfficeRep
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckInUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOfficeProximityUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CheckOutUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.CloseFinishedDaysUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.RecordPresenceChangeUseCase
+import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.SyncPresenceTrackingUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.GetOfficesUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveAttendanceUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ObserveSelectedOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.ReadDeviceLocationUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.domain.usecase.SelectOfficeUseCase
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.DayTimelineViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.OfficePickerViewModel
+import aveek.isotopsoftware.gpsattendance.core.location.GeofenceTransitionHandler
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.background.GeofencePresenceHandler
 
 val attendanceModule = module {
     // KeyValueStore and LocationProvider (device GPS) come from the platform module
@@ -34,8 +40,14 @@ val attendanceModule = module {
     factory { GetOfficesUseCase(get()) }
     factory { ObserveSelectedOfficeUseCase(get(), get()) }
     factory { SelectOfficeUseCase(get(), get()) }
+    factory { RecordPresenceChangeUseCase(get(), get()) }
+    factory { CloseFinishedDaysUseCase(get(), get(), get()) }
+    // GeofenceMonitor comes from the platform module
+    factory { SyncPresenceTrackingUseCase(get(), get(), get(), get()) }
+    single<GeofenceTransitionHandler> { GeofencePresenceHandler(get(), get()) }
 
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { DayTimelineViewModel(get(), get()) }
     viewModel { AttendanceHistoryViewModel(get()) }
     viewModel { OfficePickerViewModel(get(), get(), get()) }
 }

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.AttendanceHistoryViewModel
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.DayTimelineState
+import aveek.isotopsoftware.gpsattendance.attendance.presentation.DayTimelineViewModel
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeEffect
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeState
 import aveek.isotopsoftware.gpsattendance.attendance.presentation.HomeViewModel
@@ -37,6 +39,7 @@ object ViewModels : KoinComponent {
     fun history(): AttendanceHistoryViewModel = get()
     fun profile(): ProfileViewModel = get()
     fun officePicker(): OfficePickerViewModel = get()
+    fun dayTimeline(): DayTimelineViewModel = get()
 }
 
 /** A running Flow collection; call [cancel] when the screen is gone. */
@@ -86,3 +89,9 @@ fun OfficePickerViewModel.observeState(onChange: (OfficePickerState) -> Unit): F
 fun OfficePickerViewModel.observeEffects(onEffect: (OfficePickerEffect) -> Unit): FlowSubscription =
     effects.subscribe(onEffect)
 fun OfficePickerViewModel.dispose() = release()
+
+// Today's timeline
+val DayTimelineViewModel.currentState: DayTimelineState get() = state.value
+fun DayTimelineViewModel.observeState(onChange: (DayTimelineState) -> Unit): FlowSubscription =
+    state.subscribe(onChange)
+fun DayTimelineViewModel.dispose() = release()

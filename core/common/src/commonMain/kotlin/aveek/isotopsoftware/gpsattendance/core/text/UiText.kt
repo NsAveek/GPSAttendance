@@ -14,6 +14,9 @@ sealed interface TextArg {
     data class Number(val value: Int) : TextArg
     data class Time(val epochMillis: Long) : TextArg
     data class Date(val epochMillis: Long) : TextArg
+
+    /** Another text placed inside this one, e.g. a duration "6h 40m" in "In office · 6h 40m". */
+    data class Text(val value: UiText) : TextArg
 }
 
 /**

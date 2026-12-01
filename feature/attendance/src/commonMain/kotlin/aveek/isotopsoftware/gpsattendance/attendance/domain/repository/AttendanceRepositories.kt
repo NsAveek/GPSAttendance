@@ -1,9 +1,11 @@
 package aveek.isotopsoftware.gpsattendance.attendance.domain.repository
 
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AttendanceRecord
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.AutoCheckOutRequest
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckInRequest
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.CheckOutRequest
 import aveek.isotopsoftware.gpsattendance.attendance.domain.model.Office
+import aveek.isotopsoftware.gpsattendance.attendance.domain.model.PresenceRequest
 import kotlinx.coroutines.flow.Flow
 
 interface OfficeRepository {
@@ -26,4 +28,10 @@ interface AttendanceRepository {
 
     /** Adds the check-out to an existing record. */
     suspend fun checkOut(request: CheckOutRequest): AttendanceRecord
+
+    /** Adds a "left the office" or "came back" event to an open record. */
+    suspend fun recordPresence(request: PresenceRequest): AttendanceRecord
+
+    /** Closes a record that was never checked out. */
+    suspend fun autoCheckOut(request: AutoCheckOutRequest): AttendanceRecord
 }

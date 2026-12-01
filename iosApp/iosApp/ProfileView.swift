@@ -1,7 +1,7 @@
 import SwiftUI
 import shared
 
-/// Account details plus Settings (office, appearance, Home clock) and sign-out.
+/// Account details plus Settings (office, appearance, Home layout) and sign-out.
 struct ProfileView: View {
     let onOpenOfficePicker: () -> Void
     @StateObject private var model = ProfileModel()
@@ -56,12 +56,15 @@ struct ProfileView: View {
             }
 
             Section {
-                ForEach(model.state.clockOptions, id: \.style) { option in
+                ForEach(model.state.layoutOptions, id: \.layout) { option in
                     Button {
-                        model.selectClockStyle(option.style)
+                        model.selectHomeLayout(option.layout)
                     } label: {
                         HStack {
-                            Text(option.label.localized).foregroundColor(AppColors.onSurface)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.label.localized).foregroundColor(AppColors.onSurface)
+                                Text(option.description_.localized).font(.footnote).foregroundColor(AppColors.onSurfaceVariant)
+                            }
                             Spacer()
                             if option.selected {
                                 Image(systemName: "checkmark").foregroundColor(AppColors.primary)
@@ -71,7 +74,7 @@ struct ProfileView: View {
                     .accessibilityAddTraits(option.selected ? .isSelected : [])
                 }
             } header: {
-                Text("Home clock")
+                Text("Home layout")
             }
 
             Section {
