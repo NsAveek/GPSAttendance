@@ -1,6 +1,5 @@
 package aveek.isotopsoftware.gpsattendance.android.presentation.components.login
 
-import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +74,7 @@ import aveek.isotopsoftware.gpsattendance.android.presentation.theme.BrandPanelD
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.BrandPanelLight
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.GPSAttendanceTheme
 import aveek.isotopsoftware.gpsattendance.android.presentation.theme.OnBrandPanelMuted
+import aveek.isotopsoftware.gpsattendance.android.presentation.theme.findActivity
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginEffect
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginIntent
 import aveek.isotopsoftware.gpsattendance.auth.presentation.LoginState
@@ -122,7 +122,7 @@ fun LoginScreen(
 ) {
     // Follows the app's Appearance setting, not only the system theme
     val brand = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) BrandPanelDark else BrandPanelLight
-    LightStatusBarIcons()
+    LightStatusBarIcons(key = brand)
 
     Box(
         Modifier
@@ -335,11 +335,13 @@ private fun SignInSheet(
 
 /** The brand panel is dark in both themes, so the status bar needs light icons while it's shown. */
 @Composable
-private fun LightStatusBarIcons() {
+private fun LightStatusBarIcons(key: Any) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(view) {
-        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+    // Keyed on the panel colour so it re-applies after the theme re-applies its own icons
+    DisposableEffect(view, key) {
+        val window = view.context.findActivity()?.window ?: return@DisposableEffect onDispose { }
+        val controller = WindowCompat.getInsetsController(window, view)
         val previous = controller.isAppearanceLightStatusBars
         controller.isAppearanceLightStatusBars = false
         onDispose { controller.isAppearanceLightStatusBars = previous }
