@@ -1,0 +1,14 @@
+# Only what the server image needs goes into the Docker build
+*
+!gradlew
+!gradle.properties
+!settings.gradle.kts
+!build.gradle.kts
+!gradle
+!gradle/**
+!core/api
+!core/api/**
+!server
+!server/**
+**/build
+**/.gradle
