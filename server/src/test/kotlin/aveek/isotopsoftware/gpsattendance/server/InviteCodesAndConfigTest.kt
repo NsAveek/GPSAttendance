@@ -35,6 +35,28 @@ class InviteCodesAndConfigTest {
     }
 
     @Test
+    fun aPasswordCanBePastedAsItIsWithSpecialCharacters() {
+        val database = DatabaseConfig.fromPostgresUrl(
+            "'postgresql://postgres.abcd:p@ss/w#rd?+1%@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'",
+            maxPoolSize = 3,
+        )
+
+        assertEquals("jdbc:postgresql://aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require", database.jdbcUrl)
+        assertEquals("postgres.abcd", database.user)
+        assertEquals("p@ss/w#rd?+1%", database.password)
+    }
+
+    @Test
+    fun aPasswordStillInSquareBracketsIsExplained() {
+        val failure = assertFailsWith<IllegalArgumentException> {
+            DatabaseConfig.fromPostgresUrl("postgresql://postgres.abcd:[hunter2pass]@db.example.com:5432/postgres", maxPoolSize = 3)
+        }
+
+        assertTrue("brackets" in failure.message.orEmpty())
+        assertFalse("hunter2pass" in failure.message.orEmpty())
+    }
+
+    @Test
     fun keysAndPasswordsStayOutOfTheLog() {
         val config = ServerConfig.fromEnvironment(
             mapOf(
